@@ -71,7 +71,6 @@ if args.arcware_share_id or args.arcware_preview:
     for name in ("arcware-player.css", "jackcity-touch.css"):
         copy2(args.jackcity_web / name, assets / name)
     player = (args.jackcity_web / "arcware-player.html").read_text()
-    player = player.replace('href="/portfolio.html"', 'href="/"')
     (args.publish / "play-jackcity.html").write_text(
         player.replace("__ARCWARE_SHARE_ID__", args.arcware_share_id or "")
     )
