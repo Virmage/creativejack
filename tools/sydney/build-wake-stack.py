@@ -62,7 +62,7 @@ stack = {
         "WakeFunction": resource("Lambda::Function", FunctionName=sub("${AWS::StackName}-wake"),
                                  Role=role, Handler="index.handler", Runtime="python3.12",
                                  Code={"ZipFile": (root / "wake.py").read_text()},
-                                 Timeout=15, ReservedConcurrentExecutions=1, Environment={
+                                 Timeout=15, Environment={
                                      "Variables": {"INSTANCE": instance, "DOCUMENT": document},
                                  }),
         "PublicUrl": resource("Lambda::Url", AuthType="NONE", TargetFunctionArn=function_arn),
