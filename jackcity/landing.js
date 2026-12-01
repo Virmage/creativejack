@@ -1,4 +1,7 @@
 const play = document.querySelector('.play');
+if (play.dataset.wakeUrl) {
+    fetch(play.dataset.wakeUrl, { method: 'POST', keepalive: true }).catch(() => {});
+}
 const playLabel = play.querySelector('.play-label');
 const game = document.querySelector('.game');
 const stream = game.querySelector('.stream');

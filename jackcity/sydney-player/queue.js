@@ -1,6 +1,6 @@
-function startJackcityQueue(player, notify) {
-    const signalling = new URL(new URLSearchParams(location.search).get('ss'));
-    const endpoint = new URL('/jackcity-queue', signalling.href.replace(/^wss:/, 'https:'));
+function startJackcityQueue(player, notify, wakeUrl) {
+    let signalling = new URL(new URLSearchParams(location.search).get('ss'));
+    let endpoint = new URL('/jackcity-queue', signalling.href.replace(/^wss:/, 'https:'));
     const panel = document.createElement('section');
     panel.className = 'jackcity-queue';
     panel.innerHTML = `
@@ -157,5 +157,60 @@ function startJackcityQueue(player, notify) {
     window.addEventListener('pagehide', () => {
         if (ticket) navigator.sendBeacon(endpoint, JSON.stringify({ action: 'leave', id: ticket }));
     }, { once: true });
-    refresh('join');
+    async function wakeGame() {
+        const portrait = document.createElement('section');
+        portrait.className = 'jackcity-startup-portrait';
+        portrait.innerHTML = `
+            <div class="startup-heading">
+                <h1>Choose Player</h1>
+                <p role="status">Starting JACKCITY…</p>
+            </div>
+            <div class="startup-stats">
+                <h2>Jack Emery</h2>
+                <p>Creative Director</p>
+                <dl>
+                    <div><dt>TikTok views</dt><dd>36B+</dd></div>
+                    <div><dt>Earned media</dt><dd>500M+</dd></div>
+                    <div><dt>GIF views</dt><dd>200M+</dd></div>
+                </dl>
+            </div>`;
+        document.body.append(portrait);
+        let method = 'POST';
+        try {
+            const timeoutAt = Date.now() + 240_000;
+            while (Date.now() < timeoutAt) {
+                try {
+                    const response = await fetch(wakeUrl, {
+                        method,
+                        cache: 'no-store',
+                        signal: AbortSignal.timeout(12_000),
+                    });
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.state === 'ready' &&
+                            /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(result.endpoint)) {
+                            endpoint = new URL('/jackcity-queue', result.endpoint);
+                            signalling = new URL(result.endpoint);
+                            signalling.protocol = 'wss:';
+                            panel.hidden = true;
+                            refresh('join');
+                            return;
+                        }
+                        method = result.state === 'offline' ? 'POST' : 'GET';
+                    }
+                } catch {
+                    // A cold start or a temporary request failure can be retried.
+                }
+                await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            status.textContent = 'The Sydney server took too long to start.';
+            setAction('retry', 'Try again');
+            showPanel();
+        } finally {
+            portrait.remove();
+        }
+    }
+
+    if (wakeUrl) wakeGame();
+    else refresh('join');
 }

@@ -1,6 +1,7 @@
 """Add JACKCITY to the static Netlify publish directory."""
 import argparse
 import json
+import os
 import re
 from html import escape
 from pathlib import Path
@@ -49,7 +50,11 @@ for name in files:
 landing = (args.jackcity_web / "index.html").read_text()
 if 'href="./player.html"' not in landing:
     parser.error("Supply the default web build. The stream URL is set by this script.")
+wake_url = os.environ.get("JACKCITY_WAKE_URL", "")
+if wake_url and not re.fullmatch(r"https://[a-z0-9]+\.lambda-url\.ap-southeast-2\.on\.aws/?", wake_url):
+    parser.error("JACKCITY_WAKE_URL must be a Sydney Lambda function URL.")
 landing = landing.replace('href="./player.html"', f'href="{escape(player_url, quote=True)}"')
+landing = landing.replace('data-wake-url=""', f'data-wake-url="{escape(wake_url, quote=True)}"')
 for name in files:
     landing = landing.replace(f'"./{name}"', f'"/jackcity-assets/{name}"')
 assets.mkdir()
@@ -59,9 +64,9 @@ home.parent.mkdir(parents=True, exist_ok=True)
 if args.player_url:
     copytree(args.jackcity_web / "sydney-player", home.parent, dirs_exist_ok=True)
     player = home.parent / "player.html"
-    player.write_text(player.read_text().replace(
-        '"__JACKCITY_SIGNALLING_HOST__"', json.dumps(url.hostname)
-    ))
+    player.write_text(player.read_text()
+        .replace('"__JACKCITY_SIGNALLING_HOST__"', json.dumps(url.hostname))
+        .replace('"__JACKCITY_WAKE_URL__"', json.dumps(wake_url)))
 new_home = assets / "index.pending"
 new_home.write_text(landing)
 new_home.replace(home)

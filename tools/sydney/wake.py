@@ -1,0 +1,126 @@
+"""Start and discover the existing JACKCITY instance through a stable URL."""
+import json
+import os
+import re
+import time
+from urllib.request import urlopen
+
+import boto3
+from botocore.exceptions import ClientError
+
+ec2 = boto3.client("ec2")
+ssm = boto3.client("ssm")
+INSTANCE = os.environ["INSTANCE"]
+DOCUMENT = os.environ["DOCUMENT"]
+ORIGIN = "https://creativejack.xyz"
+PREFIX = "jackcity:"
+HOST = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+IDLE_SECONDS = 15 * 60
+
+
+def instance():
+    return ec2.describe_instances(InstanceIds=[INSTANCE])["Reservations"][0]["Instances"][0]
+
+
+def tag(**values):
+    ec2.create_tags(Resources=[INSTANCE], Tags=[
+        {"Key": PREFIX + key, "Value": str(value)} for key, value in values.items()
+    ])
+
+
+def tags_of(machine):
+    return {item["Key"].removeprefix(PREFIX): item["Value"]
+            for item in machine.get("Tags", []) if item["Key"].startswith(PREFIX)}
+
+
+def stream_health(endpoint):
+    if not endpoint or not HOST.fullmatch(endpoint):
+        return {}
+    try:
+        with urlopen(endpoint + "/jackcity-health", timeout=3) as response:
+            return json.load(response)
+    except (OSError, ValueError):
+        return {}
+
+
+def discover(tags, now):
+    endpoint = tags.get("endpoint")
+    if stream_health(endpoint).get("ready"):
+        return endpoint
+    command = tags.get("command")
+    if command and now - int(tags.get("commandAt", "0")) < 90:
+        try:
+            result = ssm.get_command_invocation(CommandId=command, InstanceId=INSTANCE)
+        except ssm.exceptions.InvocationDoesNotExist:
+            return None
+        if result["Status"] == "Success":
+            match = HOST.search(result.get("StandardOutputContent", ""))
+            if match:
+                endpoint = match.group()
+                tag(endpoint=endpoint)
+                return endpoint if stream_health(endpoint).get("ready") else None
+        if result["Status"] in {"Pending", "InProgress", "Delayed"}:
+            return None
+        if now - int(tags.get("commandAt", "0")) < 30:
+            return None
+    try:
+        result = ssm.send_command(InstanceIds=[INSTANCE], DocumentName=DOCUMENT,
+                                  TimeoutSeconds=60)
+    except ClientError as error:
+        if error.response["Error"]["Code"] == "InvalidInstanceId":
+            return None
+        raise
+    tag(command=result["Command"]["CommandId"], commandAt=now)
+    return None
+
+
+def wake(start, now):
+    machine = instance()
+    state = machine["State"]["Name"]
+    tags = tags_of(machine)
+    if start and state in {"stopped", "pending", "running", "stopping"}:
+        tag(activity=now)
+    if start and state == "stopped":
+        tag(command="", commandAt=0, endpoint="")
+        ec2.start_instances(InstanceIds=[INSTANCE])
+        return {"state": "starting"}
+    if state != "running":
+        return {"state": "starting" if state in {"pending", "stopping"} else "offline"}
+    endpoint = discover(tags, now)
+    return {"state": "ready", "endpoint": endpoint} if endpoint else {"state": "starting"}
+
+
+def reap(now):
+    machine = instance()
+    if machine["State"]["Name"] != "running":
+        return
+    tags = tags_of(machine)
+    # Leave a manually started server alone until it has participated in this flow.
+    if "activity" not in tags:
+        return
+    health = stream_health(tags.get("endpoint"))
+    if health.get("visitors", 0):
+        tag(activity=now)
+    elif now - int(tags["activity"]) >= IDLE_SECONDS:
+        ec2.stop_instances(InstanceIds=[INSTANCE])
+
+
+def response(status, body):
+    return {"statusCode": status, "headers": {
+        "Access-Control-Allow-Origin": ORIGIN, "Cache-Control": "no-store",
+        "Content-Type": "application/json",
+    }, "body": json.dumps(body)}
+
+
+def handler(event, _context):
+    now = int(time.time())
+    if event.get("source") == "aws.events":
+        reap(now)
+        return
+    headers = {key.lower(): value for key, value in event.get("headers", {}).items()}
+    if headers.get("origin") != ORIGIN:
+        return response(403, {"state": "forbidden"})
+    method = event.get("requestContext", {}).get("http", {}).get("method")
+    if method not in {"POST", "GET"}:
+        return response(405, {"state": "invalid"})
+    return response(200, wake(method == "POST", now))

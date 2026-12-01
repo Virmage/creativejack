@@ -126,7 +126,7 @@ window.addEventListener('load', () => setTimeout(() => {
             start.hidden = true;
         }, true);
     }
-    if (queued) startJackcityQueue(player, notifyJackcityCover);
+    if (queued) startJackcityQueue(player, notifyJackcityCover, "__JACKCITY_WAKE_URL__");
     let lastResolution = '';
     let resizeTimer;
     function matchLandscapeResolution() {

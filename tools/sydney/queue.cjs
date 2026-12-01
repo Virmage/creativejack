@@ -48,6 +48,10 @@ function mountQueue(app, options, getServer, clock = Date.now) {
 
     const ticker = setInterval(advance, 250);
     ticker.unref();
+    app.get('/jackcity-health', (_request, response) => {
+        advance();
+        response.set('Cache-Control', 'no-store').json({ ready: online(), visitors: visitors.size });
+    });
     app.post('/jackcity-queue', express.text({ type: 'text/plain', limit: '1kb' }), (req, res) => {
         if (req.get('Origin') !== allowedOrigin) return res.sendStatus(403);
         res.set({ 'Access-Control-Allow-Origin': allowedOrigin, 'Cache-Control': 'no-store' });
