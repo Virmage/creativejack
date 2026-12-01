@@ -150,7 +150,7 @@ window.addEventListener('load', () => setTimeout(() => {
     const cameraButton = document.createElement('button');
     cameraButton.type = 'button';
     cameraButton.className = 'jackcity-camera-control';
-    cameraButton.textContent = 'Click to control camera';
+    cameraButton.textContent = 'Click to lock mouse for camera control';
     cameraButton.hidden = true;
     document.body.append(cameraButton);
 
@@ -168,10 +168,16 @@ window.addEventListener('load', () => setTimeout(() => {
         try {
             await viewport.requestPointerLock();
         } catch {
-            cameraButton.textContent = 'Click to retry camera control';
+            player.config.setFlagEnabled('HoveringMouse', true);
+            cameraButton.textContent = 'Move mouse over game to look · Retry mouse lock';
         }
     });
-    document.addEventListener('pointerlockchange', updateCameraButton);
+    document.addEventListener('pointerlockchange', () => {
+        if (!document.pointerLockElement && inDistrict && !menuOpen) {
+            player.config.setFlagEnabled('HoveringMouse', true);
+        }
+        updateCameraButton();
+    });
     player.addEventListener('webRtcDisconnected', () => {
         inDistrict = false;
         menuOpen = false;
@@ -181,14 +187,14 @@ window.addEventListener('load', () => setTimeout(() => {
     player.addResponseEventListener('jackcityMenu', response => {
         if (response === 'jackcity-pause-menu-open' || response === 'jackcity-pause-menu-close') {
             menuOpen = response === 'jackcity-pause-menu-open';
-            player.config.setFlagEnabled('HoveringMouse', mobile || menuOpen || !inDistrict);
+            player.config.setFlagEnabled('HoveringMouse', true);
             updateCameraButton();
             return;
         }
         if (response === 'jackcity-player-selection' || response === 'jackcity-district-entered') {
             inDistrict = response === 'jackcity-district-entered';
             menuOpen = false;
-            player.config.setFlagEnabled('HoveringMouse', mobile || !inDistrict);
+            player.config.setFlagEnabled('HoveringMouse', true);
             updateCameraButton();
             if (directOpeningMusic) {
                 if (response === 'jackcity-player-selection') directOpeningMusic.play().catch(() => {});
