@@ -17,6 +17,7 @@ function startJackcityQueue(player, notify) {
     const leave = panel.querySelector('.queue-leave');
     const reel = panel.querySelector('video');
     let ticket;
+    let assignedStreamer;
     let connecting = false;
     let hasWaited = false;
     let playbackTimeout;
@@ -53,6 +54,9 @@ function startJackcityQueue(player, notify) {
     function enterGame() {
         if (connecting) return;
         connecting = true;
+        const playerUrl = new URL(location.href);
+        playerUrl.searchParams.set('StreamerId', assignedStreamer);
+        history.replaceState(null, '', playerUrl);
         panel.hidden = true;
         reel.pause();
         setAction();
@@ -65,6 +69,7 @@ function startJackcityQueue(player, notify) {
 
     function showState(reply) {
         ticket = reply.id ?? ticket;
+        assignedStreamer = reply.streamer ?? assignedStreamer;
         const waiting = reply.state === 'waiting';
         reel.hidden = !waiting;
         if (waiting && !reel.hasAttribute('src')) reel.src = './queue-preview.mp4';
