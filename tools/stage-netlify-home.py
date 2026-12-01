@@ -49,12 +49,6 @@ if 'href="./player.html"' not in landing:
 landing = landing.replace('href="./player.html"', f'href="{escape(player_url, quote=True)}"')
 for name in files:
     landing = landing.replace(f'"./{name}"', f'"/jackcity-assets/{name}"')
-landing = landing.replace(
-    '</span></a>',
-    '</span></a>\n      <a class="portfolio-link" href="/">View portfolio</a>',
-    1,
-)
-
 assets.mkdir()
 for name in files:
     copy2(args.jackcity_web / name, assets / name)

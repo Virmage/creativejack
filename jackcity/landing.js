@@ -6,6 +6,14 @@ const status = game.querySelector('.opening-status');
 const recovery = game.querySelector('.stream-recovery');
 const leaveGame = game.querySelector('.exit-game');
 let connectionTimer;
+let cameraHintTimer;
+const cameraHint = game.querySelector('.camera-hint');
+const desktopPointer = matchMedia('(any-pointer: fine)');
+
+function hideCameraHint() {
+    clearTimeout(cameraHintTimer);
+    cameraHint.hidden = true;
+}
 const fullscreen = game.querySelector('.fullscreen-game');
 const openingCue = document.querySelector('.opening-music');
 openingCue.src = new URL('./opening.m4a', document.currentScript?.src ?? location.href);
@@ -120,7 +128,13 @@ window.addEventListener('message', event => {
         game.close();
     } else if (event.data?.type === 'jackcity-district-entered') {
         stopOpeningMusic();
+        if (desktopPointer.matches && options.get('touch') !== '1') {
+            hideCameraHint();
+            cameraHint.hidden = false;
+            cameraHintTimer = setTimeout(hideCameraHint, 7_000);
+        }
     } else if (event.data?.type === 'jackcity-player-selection' && game.open) {
+        hideCameraHint();
         playOpeningMusic();
     } else if (event.data?.type === 'jackcity-stream-error') {
         clearTimeout(connectionTimer);
@@ -150,6 +164,7 @@ document.addEventListener('fullscreenchange', () => {
 leaveGame.addEventListener('click', () => game.close());
 game.addEventListener('cancel', event => event.preventDefault());
 game.addEventListener('close', () => {
+    hideCameraHint();
     clearTimeout(connectionTimer);
     recovery.hidden = true;
     stream.replaceChildren();
