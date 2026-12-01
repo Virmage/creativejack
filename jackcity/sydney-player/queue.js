@@ -18,6 +18,8 @@ function startJackcityQueue(player, notify) {
     const reel = panel.querySelector('video');
     let ticket;
     let connecting = false;
+    let hasWaited = false;
+    let playbackTimeout;
     let finished = false;
     let actionName;
     let poll;
@@ -41,6 +43,26 @@ function startJackcityQueue(player, notify) {
         action.hidden = !name;
     }
 
+    panel.hidden = true;
+
+    function showPanel() {
+        panel.hidden = false;
+        notify('jackcity-queue-open');
+    }
+
+    function enterGame() {
+        if (connecting) return;
+        connecting = true;
+        panel.hidden = true;
+        reel.pause();
+        setAction();
+        playbackTimeout = setTimeout(() => {
+            if (ticket) request('leave', true).catch(() => {});
+            showState({ state: 'ended' });
+        }, 25_000);
+        player.connect();
+    }
+
     function showState(reply) {
         ticket = reply.id ?? ticket;
         const waiting = reply.state === 'waiting';
@@ -50,11 +72,16 @@ function startJackcityQueue(player, notify) {
         leave.textContent = connecting ? 'Exit game' : 'Leave queue';
         leave.hidden = reply.state === 'check';
         if (reply.state === 'waiting') {
+            hasWaited = true;
+            showPanel();
             status.textContent = `You’re #${reply.position} in line`;
             setAction();
         } else if (reply.state === 'ready') {
-            status.textContent = connecting ? 'Connecting to JACKCITY…' : 'Your game is ready';
-            setAction(connecting ? undefined : 'enter', 'Enter game');
+            if (connecting) return;
+            if (!hasWaited) return enterGame();
+            showPanel();
+            status.textContent = 'Your game is ready';
+            setAction('enter', 'Enter game');
         } else if (reply.state === 'check') {
             if (document.pointerLockElement) document.exitPointerLock();
             panel.hidden = false;
@@ -67,9 +94,11 @@ function startJackcityQueue(player, notify) {
                 panel.hidden = true;
             }
         } else {
+            if (finished) return;
             finished = true;
+            clearTimeout(playbackTimeout);
             player.disconnect();
-            panel.hidden = false;
+            showPanel();
             panel.classList.remove('presence');
             status.textContent = connecting ? 'Your game session has ended.' :
                 reply.state === 'offline' ? 'Play is currently offline.' :
@@ -84,6 +113,7 @@ function startJackcityQueue(player, notify) {
             showState(await request(command));
         } catch {
             if (!connecting) {
+                showPanel();
                 status.textContent = 'Play is currently offline.';
                 setAction('retry', 'Try again');
                 finished = true;
@@ -102,7 +132,11 @@ function startJackcityQueue(player, notify) {
         signalling.searchParams.set('queue', ticket);
         return signalling.href;
     });
-    player.addEventListener('webRtcConnected', () => { panel.hidden = true; });
+    document.addEventListener('playing', event => {
+        if (event.target === reel) return;
+        clearTimeout(playbackTimeout);
+        panel.hidden = true;
+    }, true);
     player.addEventListener('webRtcDisconnected', () => {
         if (!finished && connecting) {
             if (ticket) request('leave', true).catch(() => {});
@@ -112,16 +146,11 @@ function startJackcityQueue(player, notify) {
     action.addEventListener('click', () => {
         if (actionName === 'continue') refresh('continue');
         else if (actionName === 'retry') location.reload();
-        else if (actionName === 'enter' && !connecting) {
-            connecting = true;
-            player.connect();
-            setAction();
-        }
+        else if (actionName === 'enter') enterGame();
     });
     leave.addEventListener('click', exit);
     window.addEventListener('pagehide', () => {
         if (ticket) navigator.sendBeacon(endpoint, JSON.stringify({ action: 'leave', id: ticket }));
     }, { once: true });
-    notify('jackcity-queue-open');
     refresh('join');
 }
