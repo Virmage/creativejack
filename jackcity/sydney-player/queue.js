@@ -21,6 +21,7 @@ function startJackcityQueue(player, notify, wakeUrl) {
     let connecting = false;
     let hasWaited = false;
     let playbackTimeout;
+    let portrait;
     let finished = false;
     let actionName;
     let poll;
@@ -47,6 +48,7 @@ function startJackcityQueue(player, notify, wakeUrl) {
     panel.hidden = true;
 
     function showPanel() {
+        portrait?.remove();
         panel.hidden = false;
         notify('jackcity-queue-open');
     }
@@ -140,6 +142,7 @@ function startJackcityQueue(player, notify, wakeUrl) {
     document.addEventListener('playing', event => {
         if (event.target === reel) return;
         clearTimeout(playbackTimeout);
+        portrait?.remove();
         panel.hidden = true;
     }, true);
     player.addEventListener('webRtcDisconnected', () => {
@@ -158,7 +161,8 @@ function startJackcityQueue(player, notify, wakeUrl) {
         if (ticket) navigator.sendBeacon(endpoint, JSON.stringify({ action: 'leave', id: ticket }));
     }, { once: true });
     async function wakeGame() {
-        const portrait = document.createElement('section');
+        notify('jackcity-wake-in-progress');
+        portrait = document.createElement('section');
         portrait.className = 'jackcity-startup-portrait';
         portrait.innerHTML = `
             <div class="startup-heading">
@@ -176,39 +180,35 @@ function startJackcityQueue(player, notify, wakeUrl) {
             </div>`;
         document.body.append(portrait);
         let method = 'POST';
-        try {
-            const timeoutAt = Date.now() + 240_000;
-            while (Date.now() < timeoutAt) {
-                try {
-                    const response = await fetch(wakeUrl, {
-                        method,
-                        cache: 'no-store',
-                        signal: AbortSignal.timeout(12_000),
-                    });
-                    if (response.ok) {
-                        const result = await response.json();
-                        if (result.state === 'ready' &&
-                            /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(result.endpoint)) {
-                            endpoint = new URL('/jackcity-queue', result.endpoint);
-                            signalling = new URL(result.endpoint);
-                            signalling.protocol = 'wss:';
-                            panel.hidden = true;
-                            refresh('join');
-                            return;
-                        }
-                        method = result.state === 'offline' ? 'POST' : 'GET';
+        const timeoutAt = Date.now() + 240_000;
+        while (Date.now() < timeoutAt) {
+            try {
+                const response = await fetch(wakeUrl, {
+                    method,
+                    cache: 'no-store',
+                    signal: AbortSignal.timeout(12_000),
+                });
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.state === 'ready' &&
+                        /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(result.endpoint)) {
+                        endpoint = new URL('/jackcity-queue', result.endpoint);
+                        signalling = new URL(result.endpoint);
+                        signalling.protocol = 'wss:';
+                        panel.hidden = true;
+                        refresh('join');
+                        return;
                     }
-                } catch {
-                    // A cold start or a temporary request failure can be retried.
+                    method = result.state === 'offline' ? 'POST' : 'GET';
                 }
-                await new Promise(resolve => setTimeout(resolve, 5000));
+            } catch {
+                // A cold start or a temporary request failure can be retried.
             }
-            status.textContent = 'The Sydney server took too long to start.';
-            setAction('retry', 'Try again');
-            showPanel();
-        } finally {
-            portrait.remove();
+            await new Promise(resolve => setTimeout(resolve, 5000));
         }
+        status.textContent = 'The Sydney server took too long to start.';
+        setAction('retry', 'Try again');
+        showPanel();
     }
 
     if (wakeUrl) wakeGame();

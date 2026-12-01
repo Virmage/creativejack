@@ -112,7 +112,11 @@ document.addEventListener('keydown', event => {
 window.addEventListener('message', event => {
     const player = stream.querySelector('iframe');
     if (!player || event.source !== player.contentWindow || event.origin !== destination.origin) return;
-    if (event.data?.type === 'jackcity-queue-open') {
+    if (event.data?.type === 'jackcity-wake-in-progress') {
+        clearTimeout(connectionTimer);
+        recovery.hidden = true;
+        endOpening();
+    } else if (event.data?.type === 'jackcity-queue-open') {
         clearTimeout(connectionTimer);
         recovery.hidden = true;
         endOpening();
