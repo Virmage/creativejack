@@ -1,3 +1,6 @@
 [build]
   command = "bash tools/build-site.sh"
   publish = "dist"
+
+[context.production.environment]
+  JACKCITY_STREAM_PLAYER_URL = "https://gourmet-cool-standards-tommy.trycloudflare.com/player.html?AutoConnect=true&AutoPlayVideo=true&HoveringMouse=true"

@@ -9,18 +9,27 @@
 </head>
 <body>
   <main>
-    <img class="cover" src="./cover.webp" alt="" fetchpriority="high">
+    <div class="cover" aria-hidden="true">
+      <img src="./cover.webp" alt="" fetchpriority="high">
+    </div>
     <section class="entry" aria-label="Jack Emery’s playable portfolio">
-      <h1><img src="./title.png" alt="JACKCITY"></h1>
-      <p>Explore Jack Emery’s playable portfolio.</p>
-      <a class="play" href="./player.html">Play JACKCITY <span aria-hidden="true">↗</span></a>
-      <p class="landscape">Turn your phone sideways for the best view.</p>
+      <h1 class="visually-hidden">gta Jackcity</h1>
+      <a class="play" href="./player.html" aria-keyshortcuts="Enter"><span class="play-icon" aria-hidden="true"></span><span class="play-label">Play</span></a>
+      <a class="contact" href="mailto:jak.emery@gmail.com">Contact Jack</a>
     </section>
   </main>
   <dialog class="game" aria-label="JACKCITY game">
     <button class="exit-game" type="button">Back to cover</button>
+    <button class="fullscreen-game" type="button" hidden>Fullscreen</button>
     <div class="stream"></div>
+    <div class="stream-recovery" hidden>
+      <p>Waiting for the game stream</p>
+      <button type="button" class="retry-stream">Retry connection</button>
+      <a class="direct-stream" hidden>Open mobile player directly</a>
+    </div>
+    <div class="opening-status" role="status" hidden>Starting JACKCITY…</div>
   </dialog>
+  <audio class="opening-music" preload="none" loop hidden></audio>
   <script src="./landing.js" defer></script>
 </body>
 </html>
