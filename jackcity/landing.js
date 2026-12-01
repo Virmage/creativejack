@@ -30,7 +30,7 @@ if (hostedPlayer) {
         if (shareId) destination.searchParams.set('share', shareId);
     }
 }
-if (destination.origin === location.origin && destination.pathname.endsWith('/player.html')) {
+if (destination.origin === location.origin && /\/player(?:\.html)?\/?$/.test(destination.pathname)) {
     destination.searchParams.set('AutoConnect', 'true');
     destination.searchParams.set('AutoPlayVideo', 'true');
     if (options.get('touch') === '1') destination.searchParams.set('touch', '1');
@@ -38,7 +38,7 @@ if (destination.origin === location.origin && destination.pathname.endsWith('/pl
 play.href = destination.href;
 const directPlayer = game.querySelector('.direct-stream');
 let useDirectMobilePlayer = false;
-if (destination.origin === location.origin && destination.pathname.endsWith('/player.html') &&
+if (destination.origin === location.origin && /\/player(?:\.html)?\/?$/.test(destination.pathname) &&
     (matchMedia('(any-pointer: coarse)').matches || options.get('touch') === '1')) {
     const directDestination = new URL(destination);
     directDestination.searchParams.set('touch', '1');

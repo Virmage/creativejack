@@ -1,5 +1,6 @@
 """Add JACKCITY to the static Netlify publish directory."""
 import argparse
+import json
 import re
 from html import escape
 from pathlib import Path
@@ -57,6 +58,10 @@ for name in files:
 home.parent.mkdir(parents=True, exist_ok=True)
 if args.player_url:
     copytree(args.jackcity_web / "sydney-player", home.parent, dirs_exist_ok=True)
+    player = home.parent / "player.html"
+    player.write_text(player.read_text().replace(
+        '"__JACKCITY_SIGNALLING_HOST__"', json.dumps(url.hostname)
+    ))
 new_home = assets / "index.pending"
 new_home.write_text(landing)
 new_home.replace(home)
