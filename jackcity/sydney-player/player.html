@@ -1,0 +1,186 @@
+<!doctype html><html style="width:100%;height:100%"><head><meta charset="utf-8">
+<link rel="stylesheet" href="./jackcity-touch.css">
+<script>
+const url = new URL(location.href);
+url.searchParams.set('HoveringMouse', 'true');
+if (matchMedia('(any-pointer: coarse)').matches || url.searchParams.get('touch') === '1') {
+    url.searchParams.set('FakeMouseWithTouches', 'true');
+    url.searchParams.set('StartVideoMuted', 'true');
+    if (url.searchParams.get('manual') === '1') url.searchParams.set('AutoConnect', 'false');
+}
+history.replaceState(null, '', url);
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Michroma&family=Montserrat:wght@600&display=swap" rel="stylesheet"><link rel="shortcut icon" href="43ef81525e6853dc.ico" type="image/x-icon"><link rel="icon" type="image/png" sizes="96x96" href="images/favicon-96x96.png"><link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16x16.png"><title>JACKCITY</title><script defer="defer" src="player.js"></script></head><body style="width:100vw;height:100svh;min-height:-webkit-fill-available;overflow:hidden;overscroll-behavior:none;font-family:Montserrat;margin:0"><script>
+function notifyJackcityCover(type) {
+    if (parent !== window && document.referrer) {
+        parent.postMessage({type}, new URL(document.referrer).origin);
+    }
+}
+document.addEventListener('playing', event => {
+    if (event.target instanceof HTMLVideoElement) notifyJackcityCover('jackcity-video-playing');
+}, true);
+// Epic creates window.pixelStreaming in its own load handler.
+window.addEventListener('load', () => setTimeout(() => {
+    const player = window.pixelStreaming;
+    if (!player) return;
+    const mobile = matchMedia('(any-pointer: coarse)').matches || new URLSearchParams(location.search).get('touch') === '1';
+    if (mobile) {
+        const enableSound = document.createElement('button');
+        enableSound.className = 'jackcity-enable-sound';
+        enableSound.textContent = 'Enable sound';
+        enableSound.hidden = true;
+        document.body.append(enableSound);
+        document.addEventListener('playing', event => {
+            if (event.target instanceof HTMLVideoElement && event.target.muted) enableSound.hidden = false;
+        }, true);
+        enableSound.addEventListener('click', () => {
+            player.config.setFlagEnabled('StartVideoMuted', false);
+            player.play();
+            enableSound.hidden = true;
+        });
+    }
+    let directOpeningMusic;
+    if (mobile && parent === window) {
+        directOpeningMusic = new Audio('/jackcity-assets/opening.m4a');
+        directOpeningMusic.loop = true;
+        directOpeningMusic.volume = 0.58;
+        const panel = document.createElement('section');
+        panel.className = 'jackcity-direct-controls';
+        panel.innerHTML = '<a href="./?touch=1">Back to cover</a><p role="status">Connecting to JACKCITY…</p><button type="button" hidden>Start video</button>';
+        document.body.append(panel);
+        const status = panel.querySelector('p');
+        const start = panel.querySelector('button');
+        const manual = new URLSearchParams(location.search).get('manual') === '1';
+        let action = 'connect';
+        let lastStage = 'Opening the signalling connection';
+        let timer;
+        function showAction(label, nextAction) {
+            start.textContent = label;
+            start.hidden = false;
+            action = nextAction;
+        }
+        function waitForVideo() {
+            clearTimeout(timer);
+            status.hidden = false;
+            status.textContent = 'Connecting to JACKCITY…';
+            start.hidden = true;
+            timer = setTimeout(() => {
+                status.textContent = lastStage + ' · timed out';
+                if (action !== 'video') showAction('Retry connection', 'retry');
+            }, 12_000);
+        }
+        if (manual) {
+            status.textContent = 'Ready to connect';
+            showAction('Connect to game', 'connect');
+        } else {
+            waitForVideo();
+        }
+        player.addEventListener('webRtcConnecting', () => {
+            lastStage = 'Negotiating the video connection';
+        });
+        player.addEventListener('webRtcConnected', () => {
+            lastStage = 'Connected, waiting for the first frame';
+        });
+        player.addEventListener('playStreamRejected', () => {
+            clearTimeout(timer);
+            status.textContent = 'Tap Start video to continue.';
+            showAction('Start video', 'video');
+        });
+        player.addEventListener('webRtcFailed', () => {
+            directOpeningMusic.pause();
+            clearTimeout(timer);
+            status.textContent = 'Could not negotiate a video connection.';
+            showAction('Retry connection', 'retry');
+        });
+        player.addEventListener('webRtcDisconnected', event => {
+            directOpeningMusic.pause();
+            clearTimeout(timer);
+            status.hidden = false;
+            status.textContent = event.data?.eventString || 'The game disconnected.';
+            showAction('Retry connection', 'retry');
+        });
+        start.addEventListener('click', () => {
+            if (action === 'video') {
+                const video = document.querySelector('video');
+                if (video) {
+                    video.muted = true;
+                    video.play().catch(() => { status.textContent = 'Video could not start.'; });
+                }
+                return;
+            }
+            if (action === 'retry') {
+                location.reload();
+                return;
+            }
+            waitForVideo();
+            directOpeningMusic.play().catch(() => {});
+            player.connect();
+        });
+        document.addEventListener('playing', event => {
+            if (!(event.target instanceof HTMLVideoElement)) return;
+            clearTimeout(timer);
+            status.hidden = true;
+            start.hidden = true;
+        }, true);
+    }
+    let lastResolution = '';
+    let resizeTimer;
+    function matchLandscapeResolution() {
+        if (mobile && parent === window) return;
+        const aspect = innerWidth / innerHeight;
+        const width = aspect >= 1.55 ? Math.min(1920, Math.floor(1080 * aspect / 2) * 2) : 1920;
+        const height = aspect >= 1.55 ? Math.max(540, Math.floor(width / aspect / 2) * 2) : 1080;
+        const resolution = width + 'x' + height;
+        if (resolution === lastResolution) return;
+        lastResolution = resolution;
+        player.toStreamerHandlers.get('Command')?.([JSON.stringify({
+            'Resolution.Width': width,
+            'Resolution.Height': height,
+        })]);
+    }
+    player.addEventListener('videoInitialized', () => {
+        lastResolution = '';
+        matchLandscapeResolution();
+    });
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(matchLandscapeResolution, 250);
+    });
+    let previousHoverMode;
+    player.addResponseEventListener('jackcityMenu', response => {
+        if (response === 'jackcity-pause-menu-open') {
+            previousHoverMode ??= player.config.isFlagEnabled('HoveringMouse');
+            if (document.pointerLockElement) document.exitPointerLock();
+            player.config.setFlagEnabled('HoveringMouse', true);
+            return;
+        }
+        if (response === 'jackcity-pause-menu-close' && previousHoverMode !== undefined) {
+            player.config.setFlagEnabled('HoveringMouse', previousHoverMode);
+            previousHoverMode = undefined;
+            return;
+        }
+        if (response === 'jackcity-player-selection' || response === 'jackcity-district-entered') {
+            if (response === 'jackcity-player-selection' && document.pointerLockElement) {
+                document.exitPointerLock();
+            }
+            player.config.setFlagEnabled('HoveringMouse', mobile || response === 'jackcity-player-selection');
+            if (directOpeningMusic) {
+                if (response === 'jackcity-player-selection') directOpeningMusic.play().catch(() => {});
+                else {
+                    directOpeningMusic.pause();
+                    directOpeningMusic.currentTime = 0;
+                }
+            }
+            notifyJackcityCover(response);
+            return;
+        }
+        if (response !== 'jackcity-exit-game') return;
+        if (parent === window) {
+            location.replace('./?touch=1&exited=1');
+        } else {
+            notifyJackcityCover('jackcity-exit-game');
+            player.disconnect();
+        }
+    });
+}, 0));
+</script><script src="./jackcity-touch.js" defer></script></body></html>

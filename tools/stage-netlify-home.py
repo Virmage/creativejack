@@ -3,8 +3,8 @@ import argparse
 import re
 from html import escape
 from pathlib import Path
-from shutil import copy2
-from urllib.parse import urlsplit
+from shutil import copy2, copytree
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("publish", type=Path, help="Copy of the existing Netlify publish directory")
@@ -27,7 +27,9 @@ elif args.player_url:
     url = urlsplit(args.player_url)
     if url.scheme != "https" or not url.hostname or url.username or url.password:
         parser.error("Player endpoint must be a public HTTPS URL.")
-    player_url = args.player_url
+    parameters = dict(parse_qsl(url.query))
+    parameters["ss"] = f"wss://{url.netloc}"
+    player_url = f"/GTA/player.html?{urlencode(parameters)}"
 else:
     parser.error("An Arcware share ID or external HTTPS endpoint is required.")
 
@@ -53,6 +55,8 @@ assets.mkdir()
 for name in files:
     copy2(args.jackcity_web / name, assets / name)
 home.parent.mkdir(parents=True, exist_ok=True)
+if args.player_url:
+    copytree(args.jackcity_web / "sydney-player", home.parent, dirs_exist_ok=True)
 new_home = assets / "index.pending"
 new_home.write_text(landing)
 new_home.replace(home)
