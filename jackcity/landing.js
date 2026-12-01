@@ -1,6 +1,6 @@
 const play = document.querySelector('.play');
 async function warmSydney(wakeUrl) {
-    const expires = Date.now() + 240_000;
+    const expires = Date.now() + 480_000;
     let method = 'POST';
     while (Date.now() < expires && !document.querySelector('.game')?.open) {
         try {

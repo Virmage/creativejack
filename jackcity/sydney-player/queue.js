@@ -180,7 +180,7 @@ function startJackcityQueue(player, notify, wakeUrl) {
             </div>`;
         document.body.append(portrait);
         let method = 'POST';
-        const timeoutAt = Date.now() + 240_000;
+        const timeoutAt = Date.now() + 480_000;
         while (Date.now() < timeoutAt) {
             try {
                 const response = await fetch(wakeUrl, {
