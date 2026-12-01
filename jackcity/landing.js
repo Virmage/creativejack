@@ -1,7 +1,27 @@
 const play = document.querySelector('.play');
-if (play.dataset.wakeUrl) {
-    fetch(play.dataset.wakeUrl, { method: 'POST', keepalive: true }).catch(() => {});
+async function warmSydney(wakeUrl) {
+    const expires = Date.now() + 240_000;
+    let method = 'POST';
+    while (Date.now() < expires && !document.querySelector('.game')?.open) {
+        try {
+            const response = await fetch(wakeUrl, {
+                method,
+                keepalive: method === 'POST',
+                cache: 'no-store',
+                signal: AbortSignal.timeout(12_000),
+            });
+            if (response.ok) {
+                const { state } = await response.json();
+                if (state === 'ready') return;
+                method = state === 'offline' ? 'POST' : 'GET';
+            }
+        } catch {
+            // A temporary network failure should not interrupt the intro.
+        }
+        await new Promise(resolve => setTimeout(resolve, 5000));
+    }
 }
+if (play.dataset.wakeUrl) warmSydney(play.dataset.wakeUrl);
 const playLabel = play.querySelector('.play-label');
 const game = document.querySelector('.game');
 const stream = game.querySelector('.stream');
