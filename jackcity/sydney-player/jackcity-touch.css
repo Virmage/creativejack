@@ -159,3 +159,28 @@
   font: inherit;
   cursor: pointer;
 }
+
+.jackcity-queue:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #11171e;
+  color: #fff;
+}
+.jackcity-queue.presence { background: rgb(10 15 20 / 86%); }
+.jackcity-queue-card { width: min(460px, 100%); }
+.jackcity-queue-card h1 { margin: 0 0 12px; font-size: clamp(26px, 8vw, 44px); }
+.jackcity-queue-card video:not([hidden]) { display: block; width: 100%; margin-bottom: 16px; }
+.jackcity-queue-card button {
+  padding: 10px 14px;
+  margin: 0 8px 8px 0;
+  border: 1px solid #aeb8bf;
+  border-radius: 4px;
+  background: #fff;
+  color: #11171e;
+  font: inherit;
+  cursor: pointer;
+}

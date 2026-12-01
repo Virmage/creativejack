@@ -4,6 +4,8 @@
 window.jackcitySignallingHost = "__JACKCITY_SIGNALLING_HOST__";
 const url = new URL(location.href);
 url.searchParams.set('HoveringMouse', 'true');
+const queued = url.searchParams.get('lobby') === '1';
+if (queued) url.searchParams.set('AutoConnect', 'false');
 if (matchMedia('(any-pointer: coarse)').matches || url.searchParams.get('touch') === '1') {
     url.searchParams.set('FakeMouseWithTouches', 'true');
     url.searchParams.set('StartVideoMuted', 'true');
@@ -41,7 +43,7 @@ window.addEventListener('load', () => setTimeout(() => {
         });
     }
     let directOpeningMusic;
-    if (mobile && parent === window) {
+    if (mobile && parent === window && !queued) {
         directOpeningMusic = new Audio('/jackcity-assets/opening.m4a');
         directOpeningMusic.loop = true;
         directOpeningMusic.volume = 0.58;
@@ -124,6 +126,7 @@ window.addEventListener('load', () => setTimeout(() => {
             start.hidden = true;
         }, true);
     }
+    if (queued) startJackcityQueue(player, notifyJackcityCover);
     let lastResolution = '';
     let resizeTimer;
     function matchLandscapeResolution() {
@@ -215,4 +218,4 @@ window.addEventListener('load', () => setTimeout(() => {
         }
     });
 }, 0));
-</script><script src="./jackcity-touch.js" defer></script></body></html>
+</script><script src="./queue.js" defer></script><script src="./jackcity-touch.js" defer></script></body></html>
