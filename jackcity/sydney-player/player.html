@@ -27,21 +27,31 @@ window.addEventListener('load', () => setTimeout(() => {
     const player = window.pixelStreaming;
     if (!player) return;
     const mobile = matchMedia('(any-pointer: coarse)').matches || new URLSearchParams(location.search).get('touch') === '1';
-    if (mobile) {
-        const enableSound = document.createElement('button');
-        enableSound.className = 'jackcity-enable-sound';
-        enableSound.textContent = 'Enable sound';
-        enableSound.hidden = true;
-        document.body.append(enableSound);
-        document.addEventListener('playing', event => {
-            if (event.target instanceof HTMLVideoElement && event.target.muted) enableSound.hidden = false;
-        }, true);
-        enableSound.addEventListener('click', () => {
-            player.config.setFlagEnabled('StartVideoMuted', false);
+    const enableSound = document.createElement('button');
+    enableSound.type = 'button';
+    enableSound.className = 'jackcity-enable-sound';
+    enableSound.textContent = 'Enable sound';
+    enableSound.hidden = true;
+    document.body.append(enableSound);
+    let retriedMutedPlayback = false;
+    if (queued) {
+        player.addEventListener('playStreamRejected', () => {
+            if (retriedMutedPlayback || player.config.isFlagEnabled('StartVideoMuted')) return;
+            retriedMutedPlayback = true;
+            player.config.setFlagEnabled('StartVideoMuted', true);
             player.play();
-            enableSound.hidden = true;
         });
     }
+    document.addEventListener('playing', event => {
+        if (event.target.id !== 'streamingVideo' && !event.target.closest?.('#videoElementParent')) return;
+        enableSound.hidden = !player.config.isFlagEnabled('StartVideoMuted');
+    }, true);
+    enableSound.addEventListener('click', () => {
+        retriedMutedPlayback = false;
+        player.config.setFlagEnabled('StartVideoMuted', false);
+        player.play();
+        enableSound.hidden = true;
+    });
     let directOpeningMusic;
     if (mobile && parent === window && !queued) {
         directOpeningMusic = new Audio('/jackcity-assets/opening.m4a');
