@@ -3,4 +3,4 @@
   publish = "dist"
 
 [context.production.environment]
-  JACKCITY_STREAM_PLAYER_URL = "https://gourmet-cool-standards-tommy.trycloudflare.com/player.html?AutoConnect=true&AutoPlayVideo=true&HoveringMouse=true"
+  JACKCITY_STREAM_PLAYER_URL = "https://gourmet-cool-standards-tommy.trycloudflare.com/player.html?AutoConnect=true&AutoPlayVideo=true&HoveringMouse=true&lobby=1"
