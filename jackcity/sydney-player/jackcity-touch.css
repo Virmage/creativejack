@@ -144,3 +144,18 @@
 
 /* The streaming quality badge overlaps the in-game minimap. */
 #connection { display: none !important; }
+
+.jackcity-camera-control:not([hidden]) {
+  position: fixed;
+  z-index: 20;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 14px;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 4px;
+  background: rgb(13 18 22 / 90%);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}

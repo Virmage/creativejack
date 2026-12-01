@@ -147,24 +147,49 @@ window.addEventListener('load', () => setTimeout(() => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(matchLandscapeResolution, 250);
     });
-    let previousHoverMode;
-    player.addResponseEventListener('jackcityMenu', response => {
-        if (response === 'jackcity-pause-menu-open') {
-            previousHoverMode ??= player.config.isFlagEnabled('HoveringMouse');
-            if (document.pointerLockElement) document.exitPointerLock();
-            player.config.setFlagEnabled('HoveringMouse', true);
-            return;
+    const cameraButton = document.createElement('button');
+    cameraButton.type = 'button';
+    cameraButton.className = 'jackcity-camera-control';
+    cameraButton.textContent = 'Click to control camera';
+    cameraButton.hidden = true;
+    document.body.append(cameraButton);
+
+    let inDistrict = false;
+    let menuOpen = false;
+    function updateCameraButton() {
+        cameraButton.hidden = mobile || !inDistrict || menuOpen || Boolean(document.pointerLockElement);
+    }
+
+    cameraButton.addEventListener('click', async () => {
+        const viewport = document.getElementById('videoElementParent');
+        if (!viewport?.requestPointerLock) return;
+        player.config.setFlagEnabled('MouseInput', true);
+        player.config.setFlagEnabled('HoveringMouse', false);
+        try {
+            await viewport.requestPointerLock();
+        } catch {
+            cameraButton.textContent = 'Click to retry camera control';
         }
-        if (response === 'jackcity-pause-menu-close' && previousHoverMode !== undefined) {
-            player.config.setFlagEnabled('HoveringMouse', previousHoverMode);
-            previousHoverMode = undefined;
+    });
+    document.addEventListener('pointerlockchange', updateCameraButton);
+    player.addEventListener('webRtcDisconnected', () => {
+        inDistrict = false;
+        menuOpen = false;
+        updateCameraButton();
+    });
+
+    player.addResponseEventListener('jackcityMenu', response => {
+        if (response === 'jackcity-pause-menu-open' || response === 'jackcity-pause-menu-close') {
+            menuOpen = response === 'jackcity-pause-menu-open';
+            player.config.setFlagEnabled('HoveringMouse', mobile || menuOpen || !inDistrict);
+            updateCameraButton();
             return;
         }
         if (response === 'jackcity-player-selection' || response === 'jackcity-district-entered') {
-            if (response === 'jackcity-player-selection' && document.pointerLockElement) {
-                document.exitPointerLock();
-            }
-            player.config.setFlagEnabled('HoveringMouse', mobile || response === 'jackcity-player-selection');
+            inDistrict = response === 'jackcity-district-entered';
+            menuOpen = false;
+            player.config.setFlagEnabled('HoveringMouse', mobile || !inDistrict);
+            updateCameraButton();
             if (directOpeningMusic) {
                 if (response === 'jackcity-player-selection') directOpeningMusic.play().catch(() => {});
                 else {
