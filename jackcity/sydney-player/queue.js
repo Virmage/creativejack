@@ -156,7 +156,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
 
     function queueEndpoint(result) {
         if ((result.state === 'starting' || result.state === 'ready') &&
-            /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(result.endpoint)) {
+            /^https:\/\/(?:[a-z0-9-]+\.trycloudflare\.com|stream(?:-2)?\.creativejack\.xyz)$/.test(result.endpoint)) {
             return new URL('/jackcity-queue', result.endpoint);
         }
         return null;

@@ -29,6 +29,7 @@ stack = {
     "Parameters": {
         "InstanceId": {"Type": "AWS::EC2::Instance::Id"},
         "PrimaryInstanceId": {"Type": "String", "Default": "", "AllowedPattern": r"(i-[0-9a-f]+)?"},
+        "NamedEndpoint": {"Type": "String", "Default": "", "AllowedPattern": r"(https://stream(-2)?\.creativejack\.xyz)?"},
     },
     "Resources": {
         "DiscoverDocument": resource("SSM::Document", DocumentType="Command", UpdateMethod="NewVersion", Content={
@@ -70,6 +71,7 @@ stack = {
                                          "INSTANCE": instance,
                                          "DOCUMENT": document,
                                          "PRIMARY_INSTANCE": {"Ref": "PrimaryInstanceId"},
+                                         "NAMED_ENDPOINT": {"Ref": "NamedEndpoint"},
                                      },
                                  }),
         "PublicUrl": resource("Lambda::Url", AuthType="NONE", TargetFunctionArn=function_arn),

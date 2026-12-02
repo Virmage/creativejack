@@ -12,7 +12,7 @@ async function warmSydney(wakeUrl) {
             });
             if (response.ok) {
                 const { state, endpoint } = await response.json();
-                if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint)) {
+                if (/^https:\/\/(?:[a-z0-9-]+\.trycloudflare\.com|stream(?:-2)?\.creativejack\.xyz)$/.test(endpoint)) {
                     try {
                         sessionStorage.setItem('jackcity-warm-endpoint', JSON.stringify({state, endpoint, at: Date.now()}));
                     } catch {

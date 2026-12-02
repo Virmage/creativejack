@@ -16,7 +16,9 @@ DOCUMENT = os.environ["DOCUMENT"]
 PRIMARY = os.environ.get("PRIMARY_INSTANCE", "")
 ORIGIN = "https://creativejack.xyz"
 PREFIX = "jackcity:"
-HOST = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+QUICK_HOST = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+NAMED_HOST = re.compile(r"https://stream(?:-2)?\.creativejack\.xyz")
+NAMED_ENDPOINT = os.environ.get("NAMED_ENDPOINT", "")
 IDLE_SECONDS = 15 * 60
 
 
@@ -35,8 +37,12 @@ def tags_of(machine):
             for item in machine.get("Tags", []) if item["Key"].startswith(PREFIX)}
 
 
+def valid_endpoint(endpoint):
+    return bool(endpoint and (QUICK_HOST.fullmatch(endpoint) or NAMED_HOST.fullmatch(endpoint)))
+
+
 def stream_health(endpoint):
-    if not endpoint or not HOST.fullmatch(endpoint):
+    if not valid_endpoint(endpoint):
         return {}
     try:
         with urlopen(endpoint + "/jackcity-health", timeout=3) as response:
@@ -47,7 +53,11 @@ def stream_health(endpoint):
 
 def discover(tags, now):
     endpoint = tags.get("endpoint")
-    if stream_health(endpoint).get("ready"):
+    if NAMED_HOST.fullmatch(NAMED_ENDPOINT) and stream_health(NAMED_ENDPOINT).get("ready"):
+        if endpoint != NAMED_ENDPOINT:
+            tag(endpoint=NAMED_ENDPOINT)
+        return NAMED_ENDPOINT, True
+    if endpoint != NAMED_ENDPOINT and stream_health(endpoint).get("ready"):
         return endpoint, True
     command = tags.get("command")
     if command and now - int(tags.get("commandAt", "0")) < 90:
@@ -56,7 +66,7 @@ def discover(tags, now):
         except ssm.exceptions.InvocationDoesNotExist:
             return endpoint, False
         # A detached tunnel can be healthy even if its parent SSM invocation reports failure.
-        match = HOST.search(result.get("StandardOutputContent", ""))
+        match = QUICK_HOST.search(result.get("StandardOutputContent", ""))
         if match:
             candidate = match.group()
             if candidate != endpoint:
@@ -90,7 +100,7 @@ def first_in_primary_queue(body):
         return False
 
     endpoint = tags_of(instance(PRIMARY)).get("endpoint", "")
-    if not HOST.fullmatch(endpoint):
+    if not valid_endpoint(endpoint):
         return False
     request = Request(
         endpoint + "/jackcity-queue",
@@ -119,7 +129,7 @@ def wake(start, now):
         return {"state": "starting" if state in {"pending", "stopping"} else "offline"}
     endpoint, ready = discover(tags, now)
     result = {"state": "ready" if ready else "starting"}
-    if endpoint and HOST.fullmatch(endpoint):
+    if valid_endpoint(endpoint):
         result["endpoint"] = endpoint
     return result
 
