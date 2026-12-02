@@ -97,7 +97,7 @@ home.parent.mkdir(parents=True, exist_ok=True)
 if args.player_url:
     player_root = args.publish / player_dir
     copytree(args.jackcity_web / "sydney-player", player_root, dirs_exist_ok=True)
-    copy2(player_root / "choose-player-portrait.png", assets / "choose-player-portrait.png")
+    copy2(player_root / "choose-player-portrait.webp", assets / "choose-player-portrait.webp")
     player = player_root / "player.html"
     player.write_text(player.read_text()
         .replace('"__JACKCITY_SIGNALLING_HOST__"', json.dumps(url.hostname))

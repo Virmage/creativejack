@@ -244,7 +244,7 @@
   z-index: 1001;
   box-sizing: border-box;
   padding: clamp(16px, 4vw, 52px);
-  background: #131b24 url('./choose-player-portrait.png') center / cover no-repeat;
+  background: #131b24 url('./choose-player-portrait.webp') center / cover no-repeat;
   color: #fff;
 }
 .jackcity-startup-portrait h1,
