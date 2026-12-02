@@ -9,7 +9,17 @@ window.addEventListener('load', () => {
         }, {once: true});
     }
     const touchPreview = new URLSearchParams(location.search).get('touch') === '1';
-    if (!(window.matchMedia('(any-pointer: coarse)').matches || touchPreview)) return;
+    const isTouch = window.matchMedia('(any-pointer: coarse)').matches || touchPreview;
+    function sendControlMode() {
+        const key = isTouch ? 119 : 120; // F8 reports touch, F9 reports keyboard.
+        stream.toStreamerHandlers.get('KeyDown')?.([key, 0]);
+        stream.toStreamerHandlers.get('KeyUp')?.([key]);
+    }
+    stream.addEventListener('videoInitialized', sendControlMode);
+    stream.addResponseEventListener('jackcityControlMode', response => {
+        if (response === 'jackcity-district-entered') sendControlMode();
+    });
+    if (!isTouch) return;
 
     const controls = document.createElement('div');
     controls.id = 'jackcity-touch';
@@ -36,6 +46,7 @@ window.addEventListener('load', () => {
     document.body.append(controls);
 
     const enter = controls.querySelector('.touch-enter');
+    const interact = controls.querySelector('[data-key="69"]');
     function showPlayerSelection(selecting) {
         controls.classList.toggle('selecting-player', selecting);
         enter.hidden = !selecting;
@@ -44,6 +55,8 @@ window.addEventListener('load', () => {
     stream.addResponseEventListener('jackcityTouch', response => {
         if (response === 'jackcity-player-selection') showPlayerSelection(true);
         if (response === 'jackcity-district-entered') showPlayerSelection(false);
+        if (response === 'jackcity-folio-available') interact.classList.add('folio-available');
+        if (response === 'jackcity-folio-unavailable') interact.classList.remove('folio-available');
     });
 
     const toggle = controls.querySelector('.touch-toggle');
@@ -156,6 +169,7 @@ window.addEventListener('load', () => {
     stream.addEventListener('videoInitialized', () => { controls.hidden = false; });
     stream.addEventListener('webRtcDisconnected', () => {
         releaseAll();
+        interact.classList.remove('folio-available');
         controls.hidden = true;
     });
     window.addEventListener('blur', releaseAll);

@@ -287,3 +287,10 @@
   .startup-progress:indeterminate { animation: none; background-position: 50% 0; }
 }
 .startup-heading .startup-note { color: #ded9e2; font-size: 0.875rem; }
+
+#jackcity-touch button.folio-available {
+  background: #f3a2ca;
+  border-color: #ffe4f1;
+  color: #20121a;
+  box-shadow: 0 0 14px rgb(243 162 202 / 65%);
+}
