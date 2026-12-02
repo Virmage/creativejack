@@ -66,6 +66,7 @@ landing = landing.replace('href="./player.html"', f'href="{escape(player_url, qu
 landing = landing.replace('data-wake-url=""', f'data-wake-url="{escape(wake_url, quote=True)}"')
 for name in files:
     landing = landing.replace(f'"./{name}"', f'"/jackcity-assets/{name}"')
+    landing = landing.replace(f'"./{name}?', f'"/jackcity-assets/{name}?')
 if args.homepage:
     portfolio = args.publish / "portfolio"
     portfolio.mkdir()

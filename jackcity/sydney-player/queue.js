@@ -358,38 +358,66 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
     async function wakeGame() {
         notify('jackcity-wake-in-progress');
         showPortrait('Starting the Sydney server…');
-        let method = 'POST';
+        let candidate;
+        try {
+            const cached = JSON.parse(sessionStorage.getItem('jackcity-warm-endpoint'));
+            if (cached && Date.now() - cached.at < 60_000 && queueEndpoint(cached)) candidate = cached;
+        } catch {
+            // The lobby can always discover the endpoint directly.
+        }
+
+        let method = candidate ? 'GET' : 'POST';
+        let nextDiscovery = 0;
+        let discovering = false;
+        let joined = false;
         const timeoutAt = Date.now() + 480_000;
-        while (!finished && Date.now() < timeoutAt) {
+
+        async function discoverEndpoint() {
+            discovering = true;
             try {
                 const response = await fetch(wakeUrl, {
                     method,
                     cache: 'no-store',
                     signal: AbortSignal.timeout(12_000),
                 });
-                if (response.ok) {
-                    const result = await response.json();
-                    const foundQueue = queueEndpoint(result);
-                    if (foundQueue && !finished) {
-                        const reply = await request('join', false, foundQueue, null);
-                        if (finished) {
-                            if (reply.id) request('leave', true, foundQueue, reply.id).catch(() => {});
-                            return;
-                        }
-                        if (['ready', 'waiting', 'full'].includes(reply.state)) {
-                            useEndpoint(foundQueue, result.endpoint);
-                            showState(reply);
-                            if (!finished) poll = setTimeout(() => refresh('status'), 1000);
-                            return;
-                        }
-                        portrait.querySelector('.startup-status').textContent = 'Waiting for the game to start…';
-                    }
-                    method = result.state === 'offline' ? 'POST' : 'GET';
-                }
+                if (!response.ok || finished || joined) return;
+                const result = await response.json();
+                method = result.state === 'offline' ? 'POST' : 'GET';
+                if (queueEndpoint(result)) candidate = result;
+                else if (result.state === 'offline') candidate = undefined;
             } catch {
-                // A cold start or a temporary request failure can be retried.
+                // Discovery can retry while the browser checks an already known endpoint.
+            } finally {
+                nextDiscovery = Date.now() + 3000;
+                discovering = false;
             }
-            await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+
+        while (!finished && Date.now() < timeoutAt) {
+            if (!discovering && Date.now() >= nextDiscovery) void discoverEndpoint();
+            const found = candidate;
+            if (found) {
+                const queue = queueEndpoint(found);
+                try {
+                    const reply = await request('join', false, queue, null);
+                    if (finished || Date.now() >= timeoutAt) {
+                        if (reply.id) request('leave', true, queue, reply.id).catch(() => {});
+                        if (finished) return;
+                        break;
+                    }
+                    if (['ready', 'waiting', 'full'].includes(reply.state)) {
+                        joined = true;
+                        useEndpoint(queue, found.endpoint);
+                        showState(reply);
+                        if (!finished) poll = setTimeout(() => refresh('status'), 1000);
+                        return;
+                    }
+                    portrait.querySelector('.startup-status').textContent = 'Waiting for the game to start…';
+                } catch {
+                    // The tunnel can be published before the browser can reach it.
+                }
+            }
+            await new Promise(resolve => setTimeout(resolve, 1500));
         }
         if (finished) return;
         status.textContent = 'The Sydney server took too long to start.';

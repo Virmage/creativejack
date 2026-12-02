@@ -11,7 +11,22 @@ async function warmSydney(wakeUrl) {
                 signal: AbortSignal.timeout(12_000),
             });
             if (response.ok) {
-                const { state } = await response.json();
+                const { state, endpoint } = await response.json();
+                if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint)) {
+                    try {
+                        sessionStorage.setItem('jackcity-warm-endpoint', JSON.stringify({state, endpoint, at: Date.now()}));
+                    } catch {
+                        // Private browsing can restrict storage.
+                    }
+                    if (!document.querySelector('link[data-jackcity-preconnect]')) {
+                        const link = document.createElement('link');
+                        link.rel = 'preconnect';
+                        link.href = endpoint;
+                        link.dataset.jackcityPreconnect = '';
+                        document.head.append(link);
+                    }
+                    return;
+                }
                 if (state === 'ready') return;
                 method = state === 'offline' ? 'POST' : 'GET';
             }
