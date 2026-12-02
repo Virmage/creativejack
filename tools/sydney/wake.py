@@ -15,6 +15,7 @@ INSTANCE = os.environ["INSTANCE"]
 DOCUMENT = os.environ["DOCUMENT"]
 PRIMARY = os.environ.get("PRIMARY_INSTANCE", "")
 ORIGIN = "https://creativejack.xyz"
+USER_AGENT = "JACKCITY-Wake/1.0"
 PREFIX = "jackcity:"
 QUICK_HOST = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 NAMED_HOST = re.compile(r"https://stream(?:-2)?\.creativejack\.xyz")
@@ -45,7 +46,8 @@ def stream_health(endpoint):
     if not valid_endpoint(endpoint):
         return {}
     try:
-        with urlopen(endpoint + "/jackcity-health", timeout=3) as response:
+        request = Request(endpoint + "/jackcity-health", headers={"User-Agent": USER_AGENT})
+        with urlopen(request, timeout=3) as response:
             return json.load(response)
     except (OSError, ValueError):
         return {}
@@ -105,7 +107,7 @@ def first_in_primary_queue(body):
     request = Request(
         endpoint + "/jackcity-queue",
         data=json.dumps({"action": "status", "id": ticket}).encode(),
-        headers={"Origin": ORIGIN, "Content-Type": "text/plain"},
+        headers={"Origin": ORIGIN, "Content-Type": "text/plain", "User-Agent": USER_AGENT},
     )
     try:
         with urlopen(request, timeout=2) as response:
