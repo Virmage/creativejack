@@ -48,13 +48,13 @@ def stream_health(endpoint):
 def discover(tags, now):
     endpoint = tags.get("endpoint")
     if stream_health(endpoint).get("ready"):
-        return endpoint
+        return endpoint, True
     command = tags.get("command")
     if command and now - int(tags.get("commandAt", "0")) < 90:
         try:
             result = ssm.get_command_invocation(CommandId=command, InstanceId=INSTANCE)
         except ssm.exceptions.InvocationDoesNotExist:
-            return None
+            return endpoint, False
         # A detached tunnel can be healthy even if its parent SSM invocation reports failure.
         match = HOST.search(result.get("StandardOutputContent", ""))
         if match:
@@ -62,21 +62,21 @@ def discover(tags, now):
             if candidate != endpoint:
                 tag(endpoint=candidate)
                 if stream_health(candidate).get("ready"):
-                    return candidate
-            return None
+                    return candidate, True
+            return candidate, False
         if result["Status"] in {"Pending", "InProgress", "Delayed"}:
-            return None
+            return endpoint, False
         if now - int(tags.get("commandAt", "0")) < 8:
-            return None
+            return endpoint, False
     try:
         result = ssm.send_command(InstanceIds=[INSTANCE], DocumentName=DOCUMENT,
                                   TimeoutSeconds=60)
     except ClientError as error:
         if error.response["Error"]["Code"] == "InvalidInstanceId":
-            return None
+            return endpoint, False
         raise
     tag(command=result["Command"]["CommandId"], commandAt=now)
-    return None
+    return endpoint, False
 
 
 def first_in_primary_queue(body):
@@ -117,8 +117,11 @@ def wake(start, now):
         return {"state": "starting"}
     if state != "running":
         return {"state": "starting" if state in {"pending", "stopping"} else "offline"}
-    endpoint = discover(tags, now)
-    return {"state": "ready", "endpoint": endpoint} if endpoint else {"state": "starting"}
+    endpoint, ready = discover(tags, now)
+    result = {"state": "ready" if ready else "starting"}
+    if endpoint and HOST.fullmatch(endpoint):
+        result["endpoint"] = endpoint
+    return result
 
 
 def reap(now):

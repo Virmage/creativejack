@@ -154,6 +154,20 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
         }
     }
 
+    function queueEndpoint(result) {
+        if ((result.state === 'starting' || result.state === 'ready') &&
+            /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(result.endpoint)) {
+            return new URL('/jackcity-queue', result.endpoint);
+        }
+        return null;
+    }
+
+    function useEndpoint(queue, host) {
+        endpoint = queue;
+        signalling = new URL(host);
+        signalling.protocol = 'wss:';
+    }
+
     async function offerOverflow(reply) {
         if (!overflowWakeUrl || usingOverflow || reply.state !== 'waiting' || reply.position !== 1 ||
             Date.now() < nextOverflowCheck) return;
@@ -172,10 +186,8 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
             if (!response.ok || finished) return;
             const result = await response.json();
             overflowStarting = result.state === 'starting';
-            if (result.state !== 'ready' ||
-                !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(result.endpoint)) return;
-
-            overflowEndpoint = new URL('/jackcity-queue', result.endpoint);
+            overflowEndpoint = queueEndpoint(result);
+            if (!overflowEndpoint) return;
             reservation = await request('join', false, overflowEndpoint, null);
             if (reservation.state !== 'ready' || finished) return;
 
@@ -189,9 +201,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
 
             const primaryEndpoint = endpoint;
             const primaryTicket = ticket;
-            endpoint = overflowEndpoint;
-            signalling = new URL(result.endpoint);
-            signalling.protocol = 'wss:';
+            useEndpoint(overflowEndpoint, result.endpoint);
             ticket = reservation.id;
             usingOverflow = true;
             showState(reservation);
@@ -350,7 +360,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
         showPortrait('Starting the Sydney server…');
         let method = 'POST';
         const timeoutAt = Date.now() + 480_000;
-        while (Date.now() < timeoutAt) {
+        while (!finished && Date.now() < timeoutAt) {
             try {
                 const response = await fetch(wakeUrl, {
                     method,
@@ -359,15 +369,20 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
                 });
                 if (response.ok) {
                     const result = await response.json();
-                    if (result.state === 'ready' &&
-                        /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(result.endpoint)) {
-                        endpoint = new URL('/jackcity-queue', result.endpoint);
-                        signalling = new URL(result.endpoint);
-                        signalling.protocol = 'wss:';
-                        panel.hidden = true;
-                        portrait.querySelector('.startup-status').textContent = 'Checking for a game slot…';
-                        refresh('join');
-                        return;
+                    const foundQueue = queueEndpoint(result);
+                    if (foundQueue && !finished) {
+                        const reply = await request('join', false, foundQueue, null);
+                        if (finished) {
+                            if (reply.id) request('leave', true, foundQueue, reply.id).catch(() => {});
+                            return;
+                        }
+                        if (['ready', 'waiting', 'full'].includes(reply.state)) {
+                            useEndpoint(foundQueue, result.endpoint);
+                            showState(reply);
+                            if (!finished) poll = setTimeout(() => refresh('status'), 1000);
+                            return;
+                        }
+                        portrait.querySelector('.startup-status').textContent = 'Waiting for the game to start…';
                     }
                     method = result.state === 'offline' ? 'POST' : 'GET';
                 }
@@ -376,6 +391,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
             }
             await new Promise(resolve => setTimeout(resolve, 3000));
         }
+        if (finished) return;
         status.textContent = 'The Sydney server took too long to start.';
         setAction('retry', 'Try again');
         showPanel();
