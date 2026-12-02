@@ -37,6 +37,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     let playbackTimeout;
     let playbackHint;
     let firstFrame = false;
+    let manualPlayback = false;
     let portrait;
     let finished = false;
     let actionName;
@@ -84,14 +85,20 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
             const video = document.getElementById('streamingVideo');
             if (video?.srcObject && video.paused) showResumeVideo();
         }, 5000);
-        playbackTimeout = setTimeout(() => {
-            if (ticket) request('leave', true).catch(() => {});
-            showState({ state: 'no-video' });
-        }, 30_000);
+        waitForVideo(30_000);
         player.connect();
     }
 
+    function waitForVideo(ms) {
+        clearTimeout(playbackTimeout);
+        playbackTimeout = setTimeout(() => {
+            if (ticket) request('leave', true).catch(() => {});
+            showState({ state: 'no-video' });
+        }, ms);
+    }
+
     function showState(reply) {
+        if (finished) return;
         ticket = reply.id ?? ticket;
         assignedStreamer = reply.streamer ?? assignedStreamer;
         const waiting = reply.state === 'waiting';
@@ -169,10 +176,52 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
         return signalling.href;
     });
     function showResumeVideo() {
-        if (finished || firstFrame || !connecting) return;
+        if (finished || firstFrame || !connecting || manualPlayback) return;
+        const video = document.getElementById('streamingVideo');
+        if (!video?.srcObject?.getVideoTracks().length) return;
         showPanel();
         status.textContent = 'Tap to start the game video.';
         setAction('play-video', 'Start video');
+    }
+
+    async function retryConnection() {
+        setAction();
+        status.textContent = 'Reconnecting…';
+        finished = true;
+        clearTimeout(poll);
+        clearTimeout(playbackHint);
+        clearTimeout(playbackTimeout);
+        try {
+            if (ticket) await request('leave');
+        } catch {
+            // A closed connection also releases the slot on the server.
+        } finally {
+            player.disconnect();
+            location.reload();
+        }
+    }
+
+    function startVideoFromTap() {
+        const video = document.getElementById('streamingVideo');
+        if (!video?.srcObject?.getVideoTracks().length) {
+            void retryConnection();
+            return;
+        }
+        manualPlayback = true;
+        status.textContent = 'Starting game video…';
+        setAction();
+        video.muted = true;
+        video.playsInline = true;
+        player.config.setFlagEnabled('StartVideoMuted', true);
+        // Call the native video API within the tap so Safari can use its activation.
+        video.play().then(() => {
+            if (!finished) player.play();
+        }, () => {
+            if (finished || firstFrame) return;
+            status.textContent = 'Safari couldn’t start the video. Try reconnecting.';
+            setAction('retry', 'Reconnect');
+        });
+        waitForVideo(12_000);
     }
     player.addEventListener('playStreamRejected', showResumeVideo);
     player.addEventListener('webRtcFailed', () => {
@@ -187,7 +236,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     });
     function checkFirstFrame(event) {
         const video = event.target;
-        if (video.id !== 'streamingVideo' || !video.videoWidth || video.paused || firstFrame || finished) return;
+        if (video.id !== 'streamingVideo' || !video.videoWidth || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.paused || firstFrame || finished) return;
         firstFrame = true;
         clearTimeout(playbackTimeout);
         clearTimeout(playbackHint);
@@ -206,16 +255,9 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     });
     action.addEventListener('click', () => {
         if (actionName === 'continue') refresh('continue');
-        else if (actionName === 'retry') location.reload();
+        else if (actionName === 'retry') void retryConnection();
         else if (actionName === 'enter') enterGame();
-        else if (actionName === 'play-video') {
-            const video = document.getElementById('streamingVideo');
-            if (!video?.srcObject) return;
-            video.muted = true;
-            video.playsInline = true;
-            player.config.setFlagEnabled('StartVideoMuted', true);
-            player.play();
-        }
+        else if (actionName === 'play-video') startVideoFromTap();
     });
     leave.addEventListener('click', exit);
     window.addEventListener('pagehide', () => {
