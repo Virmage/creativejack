@@ -8,7 +8,11 @@ cp ./*.html robots.txt sitemap.xml "$stage/"
 cp -R assets "$stage/"
 
 if [[ -n "${JACKCITY_STREAM_PLAYER_URL:-}" ]]; then
-    python3 tools/stage-netlify-home.py "$stage" jackcity "$JACKCITY_STREAM_PLAYER_URL"
+    homepage_options=("$JACKCITY_STREAM_PLAYER_URL")
+    if [[ "${JACKCITY_HOMEPAGE:-}" == "1" ]]; then
+        homepage_options+=(--homepage)
+    fi
+    python3 tools/stage-netlify-home.py "$stage" jackcity "${homepage_options[@]}"
 elif [[ -n "${JACKCITY_ARCWARE_SHARE_ID:-}" || "${CONTEXT:-}" == deploy-preview ]]; then
     if [[ -n "${JACKCITY_ARCWARE_SHARE_ID:-}" ]]; then
         player_options=(--arcware-share-id "$JACKCITY_ARCWARE_SHARE_ID")

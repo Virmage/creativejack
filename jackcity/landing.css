@@ -213,7 +213,7 @@ main::before {
   justify-content: flex-end;
   align-items: flex-start;
   padding: 0 5% 8vh;
-  background: #131b24 url('/gta/choose-player-portrait.png') center / cover no-repeat;
+  background: #131b24 url('/jackcity-assets/choose-player-portrait.png') center / cover no-repeat;
   color: #fff;
   pointer-events: none;
 }

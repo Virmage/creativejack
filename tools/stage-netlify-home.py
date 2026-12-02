@@ -14,7 +14,12 @@ parser.add_argument("jackcity_web", type=Path, help="Directory made by prepare-w
 parser.add_argument("player_url", nargs="?", help="HTTPS player endpoint from the streaming host")
 parser.add_argument("--arcware-share-id", help="Arcware identifier for the embedded player")
 parser.add_argument("--arcware-preview", action="store_true", help="Stage a link-only deploy preview")
+parser.add_argument("--homepage", action="store_true", help="Publish JACKCITY at the root and archive the portfolio")
 args = parser.parse_args()
+if args.homepage and not args.player_url:
+    parser.error("The JACKCITY homepage requires the Sydney player.")
+player_dir = "jackcity-player" if args.homepage else "GTA"
+cover_path = "/" if args.homepage else "/gta/"
 if args.arcware_share_id:
     if args.player_url or not re.fullmatch(
         r"share-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", args.arcware_share_id
@@ -31,17 +36,19 @@ elif args.player_url:
         parser.error("Player endpoint must be a public HTTPS URL.")
     parameters = dict(parse_qsl(url.query))
     parameters["ss"] = f"wss://{url.netloc}"
-    player_url = f"/GTA/player.html?{urlencode(parameters)}"
+    player_url = f"/{player_dir}/player.html?{urlencode(parameters)}"
 else:
     parser.error("An Arcware share ID or external HTTPS endpoint is required.")
 
 original_home = args.publish / "index.html"
-home = args.publish / ("jackcity-preview.html" if args.arcware_preview else "GTA/index.html")
+home = original_home if args.homepage else args.publish / (
+    "jackcity-preview.html" if args.arcware_preview else "GTA/index.html"
+)
 assets = args.publish / "jackcity-assets"
 files = ("landing.css", "landing.js", "title.png", "cover.webp", "opening.m4a")
 if not original_home.is_file():
     parser.error("The existing portfolio index.html is required.")
-if home.exists() or assets.exists():
+if (not args.homepage and home.exists()) or assets.exists():
     parser.error("The destination already has a JACKCITY page or assets. Use a clean copy.")
 for name in files:
     if not (args.jackcity_web / name).is_file():
@@ -57,16 +64,42 @@ landing = landing.replace('href="./player.html"', f'href="{escape(player_url, qu
 landing = landing.replace('data-wake-url=""', f'data-wake-url="{escape(wake_url, quote=True)}"')
 for name in files:
     landing = landing.replace(f'"./{name}"', f'"/jackcity-assets/{name}"')
+if args.homepage:
+    portfolio = args.publish / "portfolio"
+    portfolio.mkdir()
+    routes = []
+    for old_path in ("/gta", "/GTA"):
+        routes.extend(f"{old_path}{suffix} / 302" for suffix in ("", "/", "/index.html"))
+        routes.append(f"{old_path}/* /jackcity-player/:splat 302")
+    for page in sorted(args.publish.glob("*.html")):
+        content = page.read_text()
+        content = re.sub(r'(https://creativejack\.xyz)(/(?:case-[a-z0-9-]+|about)?)(?=[\x22\x27])',
+                         r"\1/portfolio\2", content)
+        (portfolio / page.name).write_text(content)
+        page.unlink()
+        if page.stem != "index":
+            routes.extend(f"/{route} /portfolio/{page.stem} 302" for route in (page.stem, page.name))
+    (args.publish / "assets").replace(portfolio / "assets")
+    routes.append("/assets/* /portfolio/assets/:splat 302")
+    (args.publish / "_redirects").write_text("\n".join(routes) + "\n")
+    landing = landing.replace("<title>", '<link rel="canonical" href="https://creativejack.xyz/">\n  <title>')
+    sitemap = args.publish / "sitemap.xml"
+    sitemap.write_text(re.sub(r"^.*<loc>https://creativejack\.xyz/[^<]+</loc>.*\n", "",
+                              sitemap.read_text(), flags=re.MULTILINE))
+
 assets.mkdir()
 for name in files:
     copy2(args.jackcity_web / name, assets / name)
 home.parent.mkdir(parents=True, exist_ok=True)
 if args.player_url:
-    copytree(args.jackcity_web / "sydney-player", home.parent, dirs_exist_ok=True)
-    player = home.parent / "player.html"
+    player_root = args.publish / player_dir
+    copytree(args.jackcity_web / "sydney-player", player_root, dirs_exist_ok=True)
+    copy2(player_root / "choose-player-portrait.png", assets / "choose-player-portrait.png")
+    player = player_root / "player.html"
     player.write_text(player.read_text()
         .replace('"__JACKCITY_SIGNALLING_HOST__"', json.dumps(url.hostname))
-        .replace('"__JACKCITY_WAKE_URL__"', json.dumps(wake_url)))
+        .replace('"__JACKCITY_WAKE_URL__"', json.dumps(wake_url))
+        .replace('"__JACKCITY_COVER_PATH__"', json.dumps(cover_path)))
 new_home = assets / "index.pending"
 new_home.write_text(landing)
 new_home.replace(home)

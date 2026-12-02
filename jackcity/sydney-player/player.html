@@ -6,6 +6,7 @@
 </style>
 <script>
 window.jackcitySignallingHost = "__JACKCITY_SIGNALLING_HOST__";
+const coverPath = "__JACKCITY_COVER_PATH__";
 const url = new URL(location.href);
 url.searchParams.set('HoveringMouse', 'true');
 const queued = url.searchParams.get('lobby') === '1';
@@ -76,7 +77,8 @@ window.addEventListener('load', () => setTimeout(() => {
         directOpeningMusic.volume = 0.58;
         const panel = document.createElement('section');
         panel.className = 'jackcity-direct-controls';
-        panel.innerHTML = '<a href="./?touch=1">Back to cover</a><p role="status">Connecting to JACKCITY…</p><button type="button" hidden>Start video</button>';
+        panel.innerHTML = '<a>Back to cover</a><p role="status">Connecting to JACKCITY…</p><button type="button" hidden>Start video</button>';
+        panel.querySelector('a').href = `${coverPath}?touch=1`;
         document.body.append(panel);
         const status = panel.querySelector('p');
         const start = panel.querySelector('button');
@@ -238,7 +240,7 @@ window.addEventListener('load', () => setTimeout(() => {
         }
         if (response !== 'jackcity-exit-game') return;
         if (parent === window) {
-            location.replace('./?touch=1&exited=1');
+            location.replace(`${coverPath}?touch=1&exited=1`);
         } else {
             notifyJackcityCover('jackcity-exit-game');
             player.disconnect();

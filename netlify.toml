@@ -3,5 +3,6 @@
   publish = "dist"
 
 [context.production.environment]
+  JACKCITY_HOMEPAGE = "1"
   JACKCITY_STREAM_PLAYER_URL = "https://neil-sys-ski-rod.trycloudflare.com/player.html?AutoConnect=true&AutoPlayVideo=true&HoveringMouse=true&lobby=1"
   JACKCITY_WAKE_URL = "https://vohswfa6it2ndwdbml3asxsdp40ukaru.lambda-url.ap-southeast-2.on.aws/"
