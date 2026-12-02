@@ -5,7 +5,11 @@ window.jackcitySignallingHost = "__JACKCITY_SIGNALLING_HOST__";
 const url = new URL(location.href);
 url.searchParams.set('HoveringMouse', 'true');
 const queued = url.searchParams.get('lobby') === '1';
-if (queued) url.searchParams.set('AutoConnect', 'false');
+if (queued) {
+    url.searchParams.set('AutoConnect', 'false');
+    url.searchParams.set('AutoPlayVideo', 'true');
+    url.searchParams.set('StartVideoMuted', 'true');
+}
 if (matchMedia('(any-pointer: coarse)').matches || url.searchParams.get('touch') === '1') {
     url.searchParams.set('FakeMouseWithTouches', 'true');
     url.searchParams.set('StartVideoMuted', 'true');
@@ -33,25 +37,31 @@ window.addEventListener('load', () => setTimeout(() => {
     enableSound.textContent = 'Enable sound';
     enableSound.hidden = true;
     document.body.append(enableSound);
-    let retriedMutedPlayback = false;
+    document.addEventListener('playing', event => {
+        if (!(event.target instanceof HTMLVideoElement) || !event.target.closest('#videoElementParent')) return;
+        enableSound.hidden = !player.config.isFlagEnabled('StartVideoMuted');
+    }, true);
+    function enableGameSound() {
+        if (enableSound.hidden) return;
+        player.config.setFlagEnabled('StartVideoMuted', false);
+        enableSound.hidden = true;
+        player.play();
+    }
+    enableSound.addEventListener('click', enableGameSound);
     if (queued) {
+        // Reuse the player's first normal game interaction to unlock audio.
+        document.addEventListener('pointerdown', event => {
+            if (event.target.closest?.('#videoElementParent')) enableGameSound();
+        }, true);
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.target.closest?.('button, a, input')) enableGameSound();
+        }, true);
         player.addEventListener('playStreamRejected', () => {
-            if (retriedMutedPlayback || player.config.isFlagEnabled('StartVideoMuted')) return;
-            retriedMutedPlayback = true;
+            if (player.config.isFlagEnabled('StartVideoMuted')) return;
             player.config.setFlagEnabled('StartVideoMuted', true);
             player.play();
         });
     }
-    document.addEventListener('playing', event => {
-        if (event.target.id !== 'streamingVideo' && !event.target.closest?.('#videoElementParent')) return;
-        enableSound.hidden = !player.config.isFlagEnabled('StartVideoMuted');
-    }, true);
-    enableSound.addEventListener('click', () => {
-        retriedMutedPlayback = false;
-        player.config.setFlagEnabled('StartVideoMuted', false);
-        player.play();
-        enableSound.hidden = true;
-    });
     let directOpeningMusic;
     if (mobile && parent === window && !queued) {
         directOpeningMusic = new Audio('/jackcity-assets/opening.m4a');
