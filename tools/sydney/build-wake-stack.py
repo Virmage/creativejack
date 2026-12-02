@@ -31,13 +31,13 @@ stack = {
         "PrimaryInstanceId": {"Type": "String", "Default": "", "AllowedPattern": r"(i-[0-9a-f]+)?"},
     },
     "Resources": {
-        "DiscoverDocument": resource("SSM::Document", DocumentType="Command", Content={
+        "DiscoverDocument": resource("SSM::Document", DocumentType="Command", UpdateMethod="NewVersion", Content={
             "schemaVersion": "2.2",
             "description": "Start or locate the JACKCITY signalling tunnel",
             "mainSteps": [{
                 "action": "aws:runPowerShellScript", "name": "discoverStream",
                 "inputs": {
-                    "timeoutSeconds": "45",
+                    "timeoutSeconds": "30",
                     "runCommand": (root / "discover-stream.ps1").read_text().splitlines(),
                 },
             }],

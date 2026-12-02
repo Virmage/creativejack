@@ -55,15 +55,18 @@ def discover(tags, now):
             result = ssm.get_command_invocation(CommandId=command, InstanceId=INSTANCE)
         except ssm.exceptions.InvocationDoesNotExist:
             return None
-        if result["Status"] == "Success":
-            match = HOST.search(result.get("StandardOutputContent", ""))
-            if match:
-                endpoint = match.group()
-                tag(endpoint=endpoint)
-                return endpoint if stream_health(endpoint).get("ready") else None
+        # A detached tunnel can be healthy even if its parent SSM invocation reports failure.
+        match = HOST.search(result.get("StandardOutputContent", ""))
+        if match:
+            candidate = match.group()
+            if candidate != endpoint:
+                tag(endpoint=candidate)
+                if stream_health(candidate).get("ready"):
+                    return candidate
+            return None
         if result["Status"] in {"Pending", "InProgress", "Delayed"}:
             return None
-        if now - int(tags.get("commandAt", "0")) < 30:
+        if now - int(tags.get("commandAt", "0")) < 8:
             return None
     try:
         result = ssm.send_command(InstanceIds=[INSTANCE], DocumentName=DOCUMENT,
