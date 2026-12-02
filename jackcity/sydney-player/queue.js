@@ -79,7 +79,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
         trailer.hidden = true;
         reel.pause();
         setAction();
-        if (!portrait) showPortrait();
+        showPortrait('Connecting game video…');
         playbackHint = setTimeout(() => {
             if (firstFrame || finished || !mobile) return;
             const video = document.getElementById('streamingVideo');
@@ -263,14 +263,16 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     window.addEventListener('pagehide', () => {
         if (ticket) navigator.sendBeacon(endpoint, JSON.stringify({ action: 'leave', id: ticket }));
     }, { once: true });
-    function showPortrait() {
+    function showPortrait(message) {
         portrait?.remove();
         portrait = document.createElement('section');
         portrait.className = 'jackcity-startup-portrait';
         portrait.innerHTML = `
             <div class="startup-heading">
                 <h1>Choose Player</h1>
-                <p role="status">Starting JACKCITY…</p>
+                <p class="startup-status" role="status">${message}</p>
+                <progress class="startup-progress" aria-label="Loading JACKCITY"></progress>
+                <p class="startup-note">A cold start can take a minute or more.</p>
             </div>
             <div class="startup-stats">
                 <h2>Jack Emery</h2>
@@ -285,7 +287,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     }
     async function wakeGame() {
         notify('jackcity-wake-in-progress');
-        showPortrait();
+        showPortrait('Starting the Sydney server…');
         let method = 'POST';
         const timeoutAt = Date.now() + 480_000;
         while (Date.now() < timeoutAt) {
@@ -303,6 +305,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
                         signalling = new URL(result.endpoint);
                         signalling.protocol = 'wss:';
                         panel.hidden = true;
+                        portrait.querySelector('.startup-status').textContent = 'Checking for a game slot…';
                         refresh('join');
                         return;
                     }
