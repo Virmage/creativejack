@@ -163,32 +163,81 @@
 .jackcity-queue:not([hidden]) {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 1010;
   display: grid;
   place-items: center;
-  padding: 20px;
-  background: #11171e;
-  color: #fff;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+           max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  background: linear-gradient(110deg, rgb(10 10 18 / 94%), rgb(14 10 23 / 68%)),
+              #101019 url('/jackcity-assets/cover.webp') center 44% / cover no-repeat;
+  color: #fff4ed;
+  font-family: system-ui, sans-serif;
 }
-.jackcity-queue.presence { background: rgb(10 15 20 / 86%); }
-.jackcity-queue-card { width: min(460px, 100%); }
-.jackcity-queue-card h1 { margin: 0 0 12px; font-size: clamp(26px, 8vw, 44px); }
-.jackcity-queue-card video:not([hidden]) { display: block; width: 100%; margin-bottom: 16px; }
+.jackcity-queue.presence { background: rgb(10 10 18 / 85%); }
+.jackcity-queue-card {
+  width: min(630px, 100%);
+  box-sizing: border-box;
+  padding: clamp(22px, 4.5vw, 42px);
+  background: rgb(13 12 21 / 94%);
+  border: 1px solid rgb(242 188 217 / 29%);
+  border-top: 3px solid #ef86bd;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 45%);
+}
+.jackcity-queue-card h1 {
+  margin: 0;
+  color: #fff5ec;
+  font: 900 clamp(34px, 6vw, 61px) / .92 system-ui, sans-serif;
+  letter-spacing: -.08em;
+}
+.jackcity-queue-card h1 span { color: #f3a3cf; }
+.jackcity-queue-card [role="status"] {
+  margin: 15px 0 20px;
+  color: #f9e7f2;
+  font-size: clamp(15px, 3.6vw, 20px);
+  line-height: 1.4;
+}
+.queue-trailer:not([hidden]) {
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 18px;
+  background: #08070c;
+  border: 1px solid rgb(242 188 217 / 24%);
+  aspect-ratio: 16 / 9;
+}
+.queue-trailer video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.queue-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .jackcity-queue-card button {
-  padding: 10px 14px;
-  margin: 0 8px 8px 0;
-  border: 1px solid #aeb8bf;
+  min-height: 44px;
+  padding: 9px 16px;
+  color: #20111c;
+  background: #f3a3cf;
+  border: 1px solid #f3a3cf;
   border-radius: 4px;
-  background: #fff;
-  color: #11171e;
-  font: inherit;
+  font: 700 14px system-ui, sans-serif;
   cursor: pointer;
+}
+.jackcity-queue-card button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.jackcity-queue-card .queue-leave {
+  color: #fff4ed;
+  background: transparent;
+  border-color: rgb(255 244 237 / 38%);
+}
+.queue-trailer-play { position: absolute; }
+@media (max-height: 490px) and (orientation: landscape) {
+  .jackcity-queue-card { width: min(500px, 100%); padding: 16px 22px; }
+  .jackcity-queue-card h1 { font-size: 34px; }
+  .jackcity-queue-card [role="status"] { margin: 8px 0 10px; }
+  .queue-trailer:not([hidden]) { max-height: 40vh; margin-bottom: 10px; }
 }
 
 .jackcity-startup-portrait {
   position: fixed;
   inset: 0;
-  z-index: 19;
+  z-index: 1001;
   box-sizing: border-box;
   padding: clamp(16px, 4vw, 52px);
   background: #131b24 url('./choose-player-portrait.png') center / cover no-repeat;

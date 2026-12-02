@@ -1,26 +1,42 @@
-function startJackcityQueue(player, notify, wakeUrl) {
+function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     let signalling = new URL(new URLSearchParams(location.search).get('ss'));
     let endpoint = new URL('/jackcity-queue', signalling.href.replace(/^wss:/, 'https:'));
     const panel = document.createElement('section');
     panel.className = 'jackcity-queue';
     panel.innerHTML = `
         <div class="jackcity-queue-card">
-            <h1>JACKCITY</h1>
+            <h1>JACK<span>CITY</span></h1>
             <p role="status">Checking for a game slot…</p>
-            <video muted loop playsinline controls preload="none" hidden></video>
-            <button type="button" hidden>Enter game</button>
-            <button type="button" class="queue-leave">Leave queue</button>
+            <div class="queue-trailer" hidden>
+                <video aria-label="JACKCITY trailer" muted loop playsinline preload="none" poster="/jackcity-assets/cover.webp"></video>
+                <button type="button" class="queue-trailer-play" hidden>Play trailer</button>
+            </div>
+            <div class="queue-actions">
+                <button type="button" class="queue-action" hidden>Enter game</button>
+                <button type="button" class="queue-leave">Leave queue</button>
+            </div>
         </div>`;
-    document.body.append(panel);
-    const status = panel.querySelector('p');
-    const action = panel.querySelector('button');
+    const status = panel.querySelector('[role="status"]');
+    const action = panel.querySelector('.queue-action');
     const leave = panel.querySelector('.queue-leave');
-    const reel = panel.querySelector('video');
+    const trailer = panel.querySelector('.queue-trailer');
+    const reel = trailer.querySelector('video');
+    const playTrailer = trailer.querySelector('button');
+    reel.muted = true;
+    reel.playsInline = true;
+    panel.hidden = true;
+    document.body.append(panel);
+    function startTrailer() {
+        reel.play().then(() => { playTrailer.hidden = true; }, () => { playTrailer.hidden = false; });
+    }
+    playTrailer.addEventListener('click', startTrailer);
     let ticket;
     let assignedStreamer;
     let connecting = false;
     let hasWaited = false;
     let playbackTimeout;
+    let playbackHint;
+    let firstFrame = false;
     let portrait;
     let finished = false;
     let actionName;
@@ -45,10 +61,9 @@ function startJackcityQueue(player, notify, wakeUrl) {
         action.hidden = !name;
     }
 
-    panel.hidden = true;
-
     function showPanel() {
         portrait?.remove();
+        portrait = null;
         panel.hidden = false;
         notify('jackcity-queue-open');
     }
@@ -60,12 +75,19 @@ function startJackcityQueue(player, notify, wakeUrl) {
         playerUrl.searchParams.set('StreamerId', assignedStreamer);
         history.replaceState(null, '', playerUrl);
         panel.hidden = true;
+        trailer.hidden = true;
         reel.pause();
         setAction();
+        if (!portrait) showPortrait();
+        playbackHint = setTimeout(() => {
+            if (firstFrame || finished || !mobile) return;
+            const video = document.getElementById('streamingVideo');
+            if (video?.srcObject && video.paused) showResumeVideo();
+        }, 5000);
         playbackTimeout = setTimeout(() => {
             if (ticket) request('leave', true).catch(() => {});
-            showState({ state: 'ended' });
-        }, 25_000);
+            showState({ state: 'no-video' });
+        }, 30_000);
         player.connect();
     }
 
@@ -73,8 +95,12 @@ function startJackcityQueue(player, notify, wakeUrl) {
         ticket = reply.id ?? ticket;
         assignedStreamer = reply.streamer ?? assignedStreamer;
         const waiting = reply.state === 'waiting';
-        reel.hidden = !waiting;
-        if (waiting && !reel.hasAttribute('src')) reel.src = './queue-preview.mp4';
+        const wasWaiting = !trailer.hidden;
+        trailer.hidden = !waiting;
+        if (waiting && !wasWaiting) {
+            if (!reel.hasAttribute('src')) reel.src = './queue-preview.mp4?v=linkedin';
+            startTrailer();
+        }
         if (!waiting) reel.pause();
         leave.textContent = connecting ? 'Exit game' : 'Leave queue';
         leave.hidden = reply.state === 'check';
@@ -104,10 +130,13 @@ function startJackcityQueue(player, notify, wakeUrl) {
             if (finished) return;
             finished = true;
             clearTimeout(playbackTimeout);
+            clearTimeout(playbackHint);
             player.disconnect();
             showPanel();
             panel.classList.remove('presence');
-            status.textContent = connecting ? 'Your game session has ended.' :
+            status.textContent = reply.state === 'no-video' ?
+                (mobile ? 'The game video didn’t start. Retry, or try another network.' : 'The game video didn’t start. Try again.') :
+                connecting ? 'Your game session has ended.' :
                 reply.state === 'offline' ? 'Play is currently offline.' :
                 reply.state === 'full' ? 'The queue is full.' : 'Your turn expired.';
             setAction('retry', 'Try again');
@@ -131,7 +160,7 @@ function startJackcityQueue(player, notify, wakeUrl) {
 
     function exit() {
         if (ticket) request('leave', true).catch(() => {});
-        if (parent === window) location.assign('./?exited=1');
+        if (parent === window) location.assign(`${coverPath}?exited=1`);
         else notify('jackcity-exit-game');
     }
 
@@ -139,12 +168,36 @@ function startJackcityQueue(player, notify, wakeUrl) {
         signalling.searchParams.set('queue', ticket);
         return signalling.href;
     });
-    document.addEventListener('playing', event => {
-        if (event.target === reel) return;
+    function showResumeVideo() {
+        if (finished || firstFrame || !connecting) return;
+        showPanel();
+        status.textContent = 'Tap to start the game video.';
+        setAction('play-video', 'Start video');
+    }
+    player.addEventListener('playStreamRejected', showResumeVideo);
+    player.addEventListener('webRtcFailed', () => {
+        if (connecting && !firstFrame && !finished) {
+            if (ticket) request('leave', true).catch(() => {});
+            showState({ state: 'no-video' });
+        }
+    });
+    player.addEventListener('webRtcConnected', () => {
+        const heading = portrait?.querySelector('[role="status"]');
+        if (heading) heading.textContent = 'Waiting for game video…';
+    });
+    function checkFirstFrame(event) {
+        const video = event.target;
+        if (video.id !== 'streamingVideo' || !video.videoWidth || video.paused || firstFrame || finished) return;
+        firstFrame = true;
         clearTimeout(playbackTimeout);
+        clearTimeout(playbackHint);
         portrait?.remove();
         panel.hidden = true;
-    }, true);
+        notify('jackcity-video-playing');
+    }
+    for (const event of ['playing', 'loadeddata', 'timeupdate']) {
+        document.addEventListener(event, checkFirstFrame, true);
+    }
     player.addEventListener('webRtcDisconnected', () => {
         if (!finished && connecting) {
             if (ticket) request('leave', true).catch(() => {});
@@ -155,13 +208,21 @@ function startJackcityQueue(player, notify, wakeUrl) {
         if (actionName === 'continue') refresh('continue');
         else if (actionName === 'retry') location.reload();
         else if (actionName === 'enter') enterGame();
+        else if (actionName === 'play-video') {
+            const video = document.getElementById('streamingVideo');
+            if (!video?.srcObject) return;
+            video.muted = true;
+            video.playsInline = true;
+            player.config.setFlagEnabled('StartVideoMuted', true);
+            player.play();
+        }
     });
     leave.addEventListener('click', exit);
     window.addEventListener('pagehide', () => {
         if (ticket) navigator.sendBeacon(endpoint, JSON.stringify({ action: 'leave', id: ticket }));
     }, { once: true });
-    async function wakeGame() {
-        notify('jackcity-wake-in-progress');
+    function showPortrait() {
+        portrait?.remove();
         portrait = document.createElement('section');
         portrait.className = 'jackcity-startup-portrait';
         portrait.innerHTML = `
@@ -179,6 +240,10 @@ function startJackcityQueue(player, notify, wakeUrl) {
                 </dl>
             </div>`;
         document.body.append(portrait);
+    }
+    async function wakeGame() {
+        notify('jackcity-wake-in-progress');
+        showPortrait();
         let method = 'POST';
         const timeoutAt = Date.now() + 480_000;
         while (Date.now() < timeoutAt) {

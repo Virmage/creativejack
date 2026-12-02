@@ -1,8 +1,11 @@
 <!doctype html><html style="width:100%;height:100%"><head><meta charset="utf-8">
-<link rel="stylesheet" href="./jackcity-touch.css">
+<link rel="stylesheet" href="./jackcity-touch.css?v=queue-2">
 <style>
   html.queued-player #connectOverlay,
-  html.queued-player #playOverlay { display: none !important; }
+  html.queued-player #playOverlay,
+  html.queued-player #infoOverlay,
+  html.queued-player #errorOverlay,
+  html.queued-player #disconnectOverlay { display: none !important; }
 </style>
 <script>
 window.jackcitySignallingHost = "__JACKCITY_SIGNALLING_HOST__";
@@ -29,11 +32,6 @@ function notifyJackcityCover(type) {
         parent.postMessage({type}, new URL(document.referrer).origin);
     }
 }
-document.addEventListener('playing', event => {
-    if (event.target instanceof HTMLVideoElement && event.target.closest('#videoElementParent')) {
-        notifyJackcityCover('jackcity-video-playing');
-    }
-}, true);
 // Epic creates window.pixelStreaming in its own load handler.
 window.addEventListener('load', () => setTimeout(() => {
     const player = window.pixelStreaming;
@@ -46,7 +44,8 @@ window.addEventListener('load', () => setTimeout(() => {
     enableSound.hidden = true;
     document.body.append(enableSound);
     document.addEventListener('playing', event => {
-        if (!(event.target instanceof HTMLVideoElement) || !event.target.closest('#videoElementParent')) return;
+        if (event.target.id !== 'streamingVideo' || !event.target.videoWidth) return;
+        if (!queued) notifyJackcityCover('jackcity-video-playing');
         enableSound.hidden = !player.config.isFlagEnabled('StartVideoMuted');
     }, true);
     function enableGameSound() {
@@ -64,11 +63,6 @@ window.addEventListener('load', () => setTimeout(() => {
         document.addEventListener('keydown', event => {
             if (event.key === 'Enter' && !event.target.closest?.('button, a, input')) enableGameSound();
         }, true);
-        player.addEventListener('playStreamRejected', () => {
-            if (player.config.isFlagEnabled('StartVideoMuted')) return;
-            player.config.setFlagEnabled('StartVideoMuted', true);
-            player.play();
-        });
     }
     let directOpeningMusic;
     if (mobile && parent === window && !queued) {
@@ -155,7 +149,7 @@ window.addEventListener('load', () => setTimeout(() => {
             start.hidden = true;
         }, true);
     }
-    if (queued) startJackcityQueue(player, notifyJackcityCover, "__JACKCITY_WAKE_URL__");
+    if (queued) startJackcityQueue(player, notifyJackcityCover, "__JACKCITY_WAKE_URL__", coverPath, mobile);
     let lastResolution = '';
     let resizeTimer;
     function matchLandscapeResolution() {
@@ -247,4 +241,4 @@ window.addEventListener('load', () => setTimeout(() => {
         }
     });
 }, 0));
-</script><script src="./queue.js" defer></script><script src="./jackcity-touch.js" defer></script></body></html>
+</script><script src="./queue.js?v=queue-2" defer></script><script src="./jackcity-touch.js" defer></script></body></html>
