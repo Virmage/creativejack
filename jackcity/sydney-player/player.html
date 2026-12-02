@@ -1,11 +1,16 @@
 <!doctype html><html style="width:100%;height:100%"><head><meta charset="utf-8">
 <link rel="stylesheet" href="./jackcity-touch.css">
+<style>
+  html.queued-player #connectOverlay,
+  html.queued-player #playOverlay { display: none !important; }
+</style>
 <script>
 window.jackcitySignallingHost = "__JACKCITY_SIGNALLING_HOST__";
 const url = new URL(location.href);
 url.searchParams.set('HoveringMouse', 'true');
 const queued = url.searchParams.get('lobby') === '1';
 if (queued) {
+    document.documentElement.classList.add('queued-player');
     url.searchParams.set('AutoConnect', 'false');
     url.searchParams.set('AutoPlayVideo', 'true');
     url.searchParams.set('StartVideoMuted', 'true');
@@ -24,7 +29,9 @@ function notifyJackcityCover(type) {
     }
 }
 document.addEventListener('playing', event => {
-    if (event.target instanceof HTMLVideoElement) notifyJackcityCover('jackcity-video-playing');
+    if (event.target instanceof HTMLVideoElement && event.target.closest('#videoElementParent')) {
+        notifyJackcityCover('jackcity-video-playing');
+    }
 }, true);
 // Epic creates window.pixelStreaming in its own load handler.
 window.addEventListener('load', () => setTimeout(() => {

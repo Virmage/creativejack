@@ -203,3 +203,21 @@ main::before {
   padding: 10px 4px 0;
   color: #ffc1d9;
 }
+
+.player-loading:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  z-index: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 0 5% 8vh;
+  background: #131b24 url('/gta/choose-player-portrait.png') center / cover no-repeat;
+  color: #fff;
+  pointer-events: none;
+}
+.player-loading span,
+.player-loading small { padding: 6px 14px; background: #131b24; }
+.player-loading span { font-size: clamp(20px, 3vw, 38px); font-weight: 700; }
+.game:has(.player-loading:not([hidden])) .exit-game { z-index: 2; }

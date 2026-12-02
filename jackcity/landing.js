@@ -25,6 +25,7 @@ if (play.dataset.wakeUrl) warmSydney(play.dataset.wakeUrl);
 const playLabel = play.querySelector('.play-label');
 const game = document.querySelector('.game');
 const stream = game.querySelector('.stream');
+const playerLoading = game.querySelector('.player-loading');
 const status = game.querySelector('.opening-status');
 const recovery = game.querySelector('.stream-recovery');
 const leaveGame = game.querySelector('.exit-game');
@@ -78,6 +79,7 @@ function showCoverActions() {
 showCoverActions();
 function endOpening() {
     status.hidden = true;
+    playerLoading.hidden = true;
     showCoverActions();
     delete game.dataset.opening;
 }
@@ -97,6 +99,7 @@ play.addEventListener('click', event => {
     playOpeningMusic();
 });
 function connectPlayer() {
+    playerLoading.hidden = !play.dataset.wakeUrl;
     recovery.hidden = true;
     clearTimeout(connectionTimer);
     connectionTimer = setTimeout(showStreamRecovery, 12_000);
