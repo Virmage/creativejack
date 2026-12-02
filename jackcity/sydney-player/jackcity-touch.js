@@ -25,7 +25,11 @@ window.addEventListener('load', () => {
     controls.id = 'jackcity-touch';
     controls.hidden = true;
     controls.innerHTML = `
-        <p class="touch-landscape">Turn your phone sideways to play</p>
+        <picture class="touch-landscape">
+            <source media="(orientation: portrait) and (prefers-reduced-motion: no-preference)" srcset="./rotate-phone.gif">
+            <source media="(orientation: portrait)" srcset="./rotate-phone-still.png">
+            <img alt="Turn your phone sideways to play" width="780" height="176">
+        </picture>
         <button class="touch-enter" type="button" data-key="13">Enter district</button>
         <button class="touch-toggle" type="button" aria-expanded="false">Game controls</button>
         <div class="touch-gameplay" hidden>

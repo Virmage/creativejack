@@ -157,7 +157,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
     async function offerOverflow(reply) {
         if (!overflowWakeUrl || usingOverflow || reply.state !== 'waiting' || reply.position !== 1 ||
             Date.now() < nextOverflowCheck) return;
-        nextOverflowCheck = Date.now() + 5000;
+        nextOverflowCheck = Date.now() + 3000;
 
         let overflowEndpoint;
         let reservation;
@@ -374,7 +374,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
             } catch {
                 // A cold start or a temporary request failure can be retried.
             }
-            await new Promise(resolve => setTimeout(resolve, 5000));
+            await new Promise(resolve => setTimeout(resolve, 3000));
         }
         status.textContent = 'The Sydney server took too long to start.';
         setAction('retry', 'Try again');

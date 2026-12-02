@@ -79,17 +79,21 @@
 @media (orientation: portrait) {
     #jackcity-touch .touch-landscape {
         position: absolute;
-        display: block;
-        inset: 12px 12px auto;
-        margin: 0;
-        padding: 9px 12px;
-        border-radius: 12px;
-        background: rgb(13 18 22 / 82%);
-        color: #fff;
-        text-align: center;
+        display: grid;
+        place-items: center;
+        inset-inline: 0;
+        top: env(safe-area-inset-top);
+        height: max(0px, calc((100svh - 56.25vw) / 2 - env(safe-area-inset-top)));
+        overflow: hidden;
+    }
+    #jackcity-touch .touch-landscape img {
+        width: min(100%, 390px);
+        height: 100%;
+        max-height: 88px;
+        object-fit: contain;
     }
     #jackcity-touch .touch-help {
-        top: 49px;
+        top: max(4px, calc((100svh - 56.25vw) / 2 + 4px));
     }
 }
 
