@@ -3,7 +3,8 @@ import json
 import os
 import re
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+from uuid import UUID
 
 import boto3
 from botocore.exceptions import ClientError
@@ -12,14 +13,15 @@ ec2 = boto3.client("ec2")
 ssm = boto3.client("ssm")
 INSTANCE = os.environ["INSTANCE"]
 DOCUMENT = os.environ["DOCUMENT"]
+PRIMARY = os.environ.get("PRIMARY_INSTANCE", "")
 ORIGIN = "https://creativejack.xyz"
 PREFIX = "jackcity:"
 HOST = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 IDLE_SECONDS = 15 * 60
 
 
-def instance():
-    return ec2.describe_instances(InstanceIds=[INSTANCE])["Reservations"][0]["Instances"][0]
+def instance(instance_id=INSTANCE):
+    return ec2.describe_instances(InstanceIds=[instance_id])["Reservations"][0]["Instances"][0]
 
 
 def tag(**values):
@@ -74,6 +76,32 @@ def discover(tags, now):
     return None
 
 
+def first_in_primary_queue(body):
+    if not isinstance(body, str) or len(body) > 256:
+        return False
+    try:
+        ticket = json.loads(body)["ticket"]
+        if not isinstance(ticket, str) or str(UUID(ticket)) != ticket:
+            return False
+    except (TypeError, ValueError, KeyError):
+        return False
+
+    endpoint = tags_of(instance(PRIMARY)).get("endpoint", "")
+    if not HOST.fullmatch(endpoint):
+        return False
+    request = Request(
+        endpoint + "/jackcity-queue",
+        data=json.dumps({"action": "status", "id": ticket}).encode(),
+        headers={"Origin": ORIGIN, "Content-Type": "text/plain"},
+    )
+    try:
+        with urlopen(request, timeout=2) as response:
+            reply = json.load(response)
+            return reply.get("state") == "waiting" and reply.get("position") == 1
+    except (OSError, ValueError):
+        return False
+
+
 def wake(start, now):
     machine = instance()
     state = machine["State"]["Name"]
@@ -123,4 +151,6 @@ def handler(event, _context):
     method = event.get("requestContext", {}).get("http", {}).get("method")
     if method not in {"POST", "GET"}:
         return response(405, {"state": "invalid"})
+    if PRIMARY and method == "POST" and not first_in_primary_queue(event.get("body", "")):
+        return response(403, {"state": "waiting"})
     return response(200, wake(method == "POST", now))

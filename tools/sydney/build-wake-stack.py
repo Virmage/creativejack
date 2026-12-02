@@ -26,7 +26,10 @@ instance_arn = sub("arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:i
 document_arn = sub("arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${DiscoverDocument}")
 stack = {
     "AWSTemplateFormatVersion": "2010-09-09",
-    "Parameters": {"InstanceId": {"Type": "AWS::EC2::Instance::Id"}},
+    "Parameters": {
+        "InstanceId": {"Type": "AWS::EC2::Instance::Id"},
+        "PrimaryInstanceId": {"Type": "String", "Default": "", "AllowedPattern": r"(i-[0-9a-f]+)?"},
+    },
     "Resources": {
         "DiscoverDocument": resource("SSM::Document", DocumentType="Command", Content={
             "schemaVersion": "2.2",
@@ -63,7 +66,11 @@ stack = {
                                  Role=role, Handler="index.handler", Runtime="python3.12",
                                  Code={"ZipFile": (root / "wake.py").read_text()},
                                  Timeout=15, Environment={
-                                     "Variables": {"INSTANCE": instance, "DOCUMENT": document},
+                                     "Variables": {
+                                         "INSTANCE": instance,
+                                         "DOCUMENT": document,
+                                         "PRIMARY_INSTANCE": {"Ref": "PrimaryInstanceId"},
+                                     },
                                  }),
         "PublicUrl": resource("Lambda::Url", AuthType="NONE", TargetFunctionArn=function_arn),
         "UrlPermission": resource("Lambda::Permission", Action="lambda:InvokeFunctionUrl",

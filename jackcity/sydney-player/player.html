@@ -149,7 +149,7 @@ window.addEventListener('load', () => setTimeout(() => {
             start.hidden = true;
         }, true);
     }
-    if (queued) startJackcityQueue(player, notifyJackcityCover, "__JACKCITY_WAKE_URL__", coverPath, mobile);
+    if (queued) startJackcityQueue(player, notifyJackcityCover, "__JACKCITY_WAKE_URL__", coverPath, mobile, "__JACKCITY_OVERFLOW_WAKE_URL__");
     let lastResolution = '';
     let resizeTimer;
     function matchLandscapeResolution() {
@@ -241,4 +241,4 @@ window.addEventListener('load', () => setTimeout(() => {
         }
     });
 }, 0));
-</script><script src="./queue.js?v=startup-1" defer></script><script src="./jackcity-touch.js?v=folio-touch-1" defer></script></body></html>
+</script><script src="./queue.js?v=overflow-1" defer></script><script src="./jackcity-touch.js?v=folio-touch-1" defer></script></body></html>

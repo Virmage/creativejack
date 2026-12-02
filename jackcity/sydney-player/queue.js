@@ -1,4 +1,4 @@
-function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
+function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflowWakeUrl) {
     let signalling = new URL(new URLSearchParams(location.search).get('ss'));
     let endpoint = new URL('/jackcity-queue', signalling.href.replace(/^wss:/, 'https:'));
     const panel = document.createElement('section');
@@ -42,12 +42,15 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     let finished = false;
     let actionName;
     let poll;
+    let nextOverflowCheck = 0;
+    let overflowStarting = false;
+    let usingOverflow = false;
 
-    async function request(action, keepalive = false) {
-        const response = await fetch(endpoint, {
+    async function request(action, keepalive = false, url = endpoint, ticketId = ticket) {
+        const response = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain' },
-            body: JSON.stringify({ action, id: ticket }),
+            body: JSON.stringify({ action, id: ticketId }),
             cache: 'no-store',
             keepalive,
             signal: keepalive ? undefined : AbortSignal.timeout(4000),
@@ -115,6 +118,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
             hasWaited = true;
             showPanel();
             status.textContent = `You’re #${reply.position} in line`;
+            if (reply.position === 1 && overflowStarting) status.textContent += ' · Starting a second game…';
             setAction();
         } else if (reply.state === 'ready') {
             if (connecting) return;
@@ -150,10 +154,63 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
         }
     }
 
+    async function offerOverflow(reply) {
+        if (!overflowWakeUrl || usingOverflow || reply.state !== 'waiting' || reply.position !== 1 ||
+            Date.now() < nextOverflowCheck) return;
+        nextOverflowCheck = Date.now() + 5000;
+
+        let overflowEndpoint;
+        let reservation;
+        try {
+            const response = await fetch(overflowWakeUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ ticket }),
+                cache: 'no-store',
+                signal: AbortSignal.timeout(4000),
+            });
+            if (!response.ok || finished) return;
+            const result = await response.json();
+            overflowStarting = result.state === 'starting';
+            if (result.state !== 'ready' ||
+                !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(result.endpoint)) return;
+
+            overflowEndpoint = new URL('/jackcity-queue', result.endpoint);
+            reservation = await request('join', false, overflowEndpoint, null);
+            if (reservation.state !== 'ready' || finished) return;
+
+            // A primary slot may have opened while the overflow server was responding.
+            const primary = await request('status');
+            if (finished) return;
+            if (primary.state !== 'waiting' || primary.position !== 1) {
+                showState(primary);
+                return;
+            }
+
+            const primaryEndpoint = endpoint;
+            const primaryTicket = ticket;
+            endpoint = overflowEndpoint;
+            signalling = new URL(result.endpoint);
+            signalling.protocol = 'wss:';
+            ticket = reservation.id;
+            usingOverflow = true;
+            showState(reservation);
+            request('leave', true, primaryEndpoint, primaryTicket).catch(() => {});
+        } catch {
+            // Keep the visitor in the primary queue if the overflow server is unavailable.
+        } finally {
+            if (!usingOverflow && reservation?.id) {
+                request('leave', true, overflowEndpoint, reservation.id).catch(() => {});
+            }
+        }
+    }
+
     async function refresh(command) {
         clearTimeout(poll);
         try {
-            showState(await request(command));
+            const reply = await request(command);
+            showState(reply);
+            if (!finished) await offerOverflow(reply);
         } catch {
             if (!connecting) {
                 showPanel();
@@ -166,6 +223,8 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     }
 
     function exit() {
+        finished = true;
+        clearTimeout(poll);
         if (ticket) request('leave', true).catch(() => {});
         if (parent === window) location.assign(`${coverPath}?exited=1`);
         else notify('jackcity-exit-game');
@@ -261,6 +320,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile) {
     });
     leave.addEventListener('click', exit);
     window.addEventListener('pagehide', () => {
+        finished = true;
         if (ticket) navigator.sendBeacon(endpoint, JSON.stringify({ action: 'leave', id: ticket }));
     }, { once: true });
     function showPortrait(message) {
