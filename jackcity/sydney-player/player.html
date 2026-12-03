@@ -182,22 +182,44 @@ window.addEventListener('load', () => setTimeout(() => {
 
     let inDistrict = false;
     let menuOpen = false;
+    let lockOnGameClick = false;
+    let folioAvailable = false;
     function updateCameraButton() {
         cameraButton.hidden = mobile || !inDistrict || menuOpen || Boolean(document.pointerLockElement);
     }
 
-    cameraButton.addEventListener('click', async () => {
+    function releaseCamera() {
+        if (document.pointerLockElement) document.exitPointerLock();
+        player.config.setFlagEnabled('HoveringMouse', true);
+    }
+
+    function mouseLockFailed() {
+        releaseCamera();
+        cameraButton.textContent = 'Move mouse over game to look · Retry mouse lock';
+        updateCameraButton();
+    }
+
+    async function lockCamera() {
         const viewport = document.getElementById('videoElementParent');
-        if (!viewport?.requestPointerLock) return;
+        if (mobile || !inDistrict || menuOpen || !viewport?.requestPointerLock || document.pointerLockElement) return;
+        lockOnGameClick = false;
         player.config.setFlagEnabled('MouseInput', true);
         player.config.setFlagEnabled('HoveringMouse', false);
         try {
             await viewport.requestPointerLock();
         } catch {
-            player.config.setFlagEnabled('HoveringMouse', true);
-            cameraButton.textContent = 'Move mouse over game to look · Retry mouse lock';
+            mouseLockFailed();
         }
+    }
+    cameraButton.addEventListener('click', lockCamera);
+    document.addEventListener('click', event => {
+        if (lockOnGameClick && event.target.closest?.('#videoElementParent')) void lockCamera();
     });
+    document.addEventListener('keydown', event => {
+        if (event.code !== 'KeyE' || !folioAvailable || !document.pointerLockElement) return;
+        releaseCamera();
+    });
+    document.addEventListener('pointerlockerror', mouseLockFailed);
     document.addEventListener('pointerlockchange', () => {
         if (!document.pointerLockElement && inDistrict && !menuOpen) {
             player.config.setFlagEnabled('HoveringMouse', true);
@@ -207,20 +229,30 @@ window.addEventListener('load', () => setTimeout(() => {
     player.addEventListener('webRtcDisconnected', () => {
         inDistrict = false;
         menuOpen = false;
+        lockOnGameClick = false;
+        folioAvailable = false;
+        releaseCamera();
         updateCameraButton();
     });
 
     player.addResponseEventListener('jackcityMenu', response => {
+        if (response === 'jackcity-folio-available' || response === 'jackcity-folio-unavailable') {
+            folioAvailable = response === 'jackcity-folio-available';
+            return;
+        }
         if (response === 'jackcity-pause-menu-open' || response === 'jackcity-pause-menu-close') {
             menuOpen = response === 'jackcity-pause-menu-open';
-            player.config.setFlagEnabled('HoveringMouse', true);
+            lockOnGameClick = !menuOpen;
+            releaseCamera();
             updateCameraButton();
             return;
         }
         if (response === 'jackcity-player-selection' || response === 'jackcity-district-entered') {
             inDistrict = response === 'jackcity-district-entered';
             menuOpen = false;
-            player.config.setFlagEnabled('HoveringMouse', true);
+            lockOnGameClick = inDistrict;
+            folioAvailable = false;
+            releaseCamera();
             updateCameraButton();
             if (directOpeningMusic) {
                 if (response === 'jackcity-player-selection') directOpeningMusic.play().catch(() => {});
