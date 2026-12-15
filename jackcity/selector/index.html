@@ -20,7 +20,7 @@ body{margin:0}
 .mode:is(:hover,:focus-visible)::after{border-color:var(--accent)}
 .mode:focus-visible{outline:none}
 .mode.folio:is(:hover,:focus-visible) .art img{transform:scale(1.035)}
-.mode.game .art img{object-position:49% 58%}
+.mode.game .art img{object-position:49% 30%}
 .info{width:100%;display:flex;justify-content:space-between;align-items:end;gap:12px;padding:clamp(20px,3.5vw,62px)}
 h1,h2{margin:0;font-size:clamp(28px,5.25vw,95px);line-height:.85;font-weight:950;letter-spacing:-.06em;text-transform:uppercase}
 .info p{margin:8px 0 0;color:#efe8e3;font-size:clamp(.78rem,1.15vw,1rem)}
@@ -33,11 +33,6 @@ h1,h2{margin:0;font-size:clamp(28px,5.25vw,95px);line-height:.85;font-weight:950
  .mode.game{min-height:max(310px,110vw,calc(50svh - 2px))}
  .info{padding:20px}
  h1,h2{font-size:clamp(27px,8vw,55px)}
-}
-@media(min-width:701px) and (min-aspect-ratio:2/1){
- .mode.game .art{background:#151520 url("jackcity-panel-waterfront.jpg") center / cover;overflow:hidden}
- .mode.game .art::before{content:"";position:absolute;inset:0;background:inherit;filter:blur(24px) brightness(.55);transform:scale(1.08)}
- .mode.game .art img{position:relative;object-fit:contain}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 dialog.game{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#08090c;color:inherit}
@@ -52,16 +47,42 @@ dialog.game::backdrop{background:#08090c}
 .loading-status progress{display:block;width:100%;height:10px;margin-top:16px;accent-color:#ffb4db}
 .loading-status [hidden]{display:none}
 .game-action{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:1;min-height:44px;padding:0 14px;border:1px solid #fff5;background:#101014;color:#fff;font:inherit;cursor:pointer}
+.jackcity-tile{display:grid;position:relative;min-width:0}
+.press{position:absolute;z-index:3;top:clamp(15px,2.8vw,42px);left:clamp(15px,3.5vw,62px);padding:10px 14px 6px;background:#08090cda;border-left:2px solid #ffb4db}
+.press-label{display:block;color:#ffb4db;font-size:10px;font-weight:850;letter-spacing:.13em;text-transform:uppercase}
+.press-logos{display:flex;align-items:center;gap:12px}
+.press a{display:grid;place-items:center;min-height:44px}
+.press a+a{position:relative;padding-left:12px}
+.press a+a::before{content:"";position:absolute;left:0;height:20px;width:1px;background:#fff5}
+.press img{display:block;width:auto;height:17px}
+.press-adnews{filter:brightness(0) invert(1)}
+.press-campaign{height:25px!important;filter:url(#campaign-brief-white)}
+.press a:hover{opacity:.75}
+.press a:focus-visible{outline:2px solid #ffb4db;outline-offset:2px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <filter id="campaign-brief-white" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 -1.25 0 0 1.23"/>
+    <feComposite in2="SourceAlpha" operator="in"/>
+  </filter>
+</svg>
 <main class="modes" aria-label="Choose how to explore Jack Emery’s work">
-<a class="mode game" href="./player.html">
+<section class="jackcity-tile" aria-label="JACKCITY"><a class="mode game" href="./player.html">
 <div class="art"><img src="jackcity-panel-waterfront.jpg" alt="" fetchpriority="high"></div>
 <div class="info"><div><h1>JACKCITY</h1><p>My playable GTA-inspired folio</p></div><span class="action">Play now <span aria-hidden="true">↗</span></span></div>
 </a>
+<nav class="press" aria-label="JACKCITY press coverage">
+<span class="press-label">Featured in</span>
+<div class="press-logos">
+<a href="https://www.adnews.com.au/news/jack-emery-turns-his-folio-into-a-playable-gta-style-sydney" target="_blank" rel="noopener"><img class="press-adnews" src="press-adnews.png" alt="AdNews"></a>
+<a href="https://campaignbrief.com/sydney-creative-director-jack-emery-turns-his-portfolio-into-a-playable-gta-inspired-city/" target="_blank" rel="noopener"><img class="press-campaign" src="press-campaign-brief.jpg" alt="Campaign Brief"></a>
+</div>
+</nav>
+</section>
 <a class="mode folio" href="/portfolio/">
-<div class="art"><img src="portfolio-panel-trophy-proportions.jpg" alt=""></div>
+<div class="art"><img src="portfolio-panel-mcpickle-retouch.jpg" alt=""></div>
 <div class="info"><div><h2>Portfolio</h2><p>Standard run of the mill folio (boooo)</p></div><span class="action">View work <span aria-hidden="true">→</span></span></div>
 </a>
 </main>

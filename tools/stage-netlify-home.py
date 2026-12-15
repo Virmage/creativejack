@@ -54,7 +54,13 @@ for name in files:
     if not (args.jackcity_web / name).is_file():
         parser.error(f"Prepared web asset missing: {name}")
 
-selector_files = ("launch.js", "jackcity-panel-waterfront.jpg", "portfolio-panel-trophy-proportions.jpg")
+selector_files = (
+    "launch.js",
+    "jackcity-panel-waterfront.jpg",
+    "portfolio-panel-mcpickle-retouch.jpg",
+    "press-adnews.png",
+    "press-campaign-brief.jpg",
+)
 selector = args.jackcity_web / "selector"
 landing_path = selector / "index.html" if args.homepage else args.jackcity_web / "index.html"
 landing = landing_path.read_text()
