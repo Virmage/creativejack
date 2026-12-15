@@ -54,7 +54,10 @@ for name in files:
     if not (args.jackcity_web / name).is_file():
         parser.error(f"Prepared web asset missing: {name}")
 
-landing = (args.jackcity_web / "index.html").read_text()
+selector_files = ("launch.js", "jackcity-panel-waterfront.jpg", "portfolio-panel-trophy-proportions.jpg")
+selector = args.jackcity_web / "selector"
+landing_path = selector / "index.html" if args.homepage else args.jackcity_web / "index.html"
+landing = landing_path.read_text()
 if 'href="./player.html"' not in landing:
     parser.error("Supply the default web build. The stream URL is set by this script.")
 wake_url = os.environ.get("JACKCITY_WAKE_URL", "")
@@ -68,6 +71,8 @@ for name in files:
     landing = landing.replace(f'"./{name}"', f'"/jackcity-assets/{name}"')
     landing = landing.replace(f'"./{name}?', f'"/jackcity-assets/{name}?')
 if args.homepage:
+    for name in (*selector_files, "cover.webp", "opening.m4a"):
+        landing = landing.replace(f'"{name}"', f'"/jackcity-assets/{name}"')
     portfolio = args.publish / "portfolio"
     portfolio.mkdir()
     routes = []
@@ -93,6 +98,9 @@ if args.homepage:
 assets.mkdir()
 for name in files:
     copy2(args.jackcity_web / name, assets / name)
+if args.homepage:
+    for name in selector_files:
+        copy2(selector / name, assets / name)
 home.parent.mkdir(parents=True, exist_ok=True)
 if args.player_url:
     player_root = args.publish / player_dir

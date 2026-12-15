@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Explore Jack Emery’s creative work in JACKCITY or browse his portfolio.">
+<title>JACKCITY and Portfolio · Jack Emery</title>
+<style>
+:root{color-scheme:dark;font-family:"Helvetica Neue",Arial,sans-serif;background:#08090c;color:#f9f7f2}
+*{box-sizing:border-box}
+body{margin:0}
+.modes{display:grid;grid-template-columns:1fr 1fr;min-height:100svh;gap:5px;background:#08090c}
+.mode{--accent:#ffb4db;min-width:0;position:relative;isolation:isolate;display:flex;align-items:flex-end;overflow:hidden;color:inherit;text-decoration:none;background:#17151c}
+.mode.folio{--accent:#dbf3a7}
+.mode::after{position:absolute;inset:0;pointer-events:none}
+.art{position:absolute;inset:0;z-index:-3}
+.art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 42%}
+.mode::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,transparent 56%,#08090c42 70%,#08090ce8 100%);pointer-events:none}
+.mode::after{content:"";z-index:2;border:4px solid transparent;transition:border-color .18s}
+.mode:is(:hover,:focus-visible)::after{border-color:var(--accent)}
+.mode:focus-visible{outline:none}
+.mode.folio:is(:hover,:focus-visible) .art img{transform:scale(1.035)}
+.mode.game .art img{object-position:49% 58%}
+.info{width:100%;display:flex;justify-content:space-between;align-items:end;gap:12px;padding:clamp(20px,3.5vw,62px)}
+h1,h2{margin:0;font-size:clamp(28px,5.25vw,95px);line-height:.85;font-weight:950;letter-spacing:-.06em;text-transform:uppercase}
+.info p{margin:8px 0 0;color:#efe8e3;font-size:clamp(.78rem,1.15vw,1rem)}
+.action{display:inline-flex;align-items:center;gap:16px;white-space:nowrap;background:#f9f7f2;color:#101014;padding:.75em .95em;font-weight:800;text-transform:uppercase;font-size:clamp(.68rem,1.1vw,1rem);transition:background .18s}
+.mode:is(:hover,:focus-visible) .action{background:var(--accent)}
+@media(max-width:700px), (max-aspect-ratio:4/5){
+ .modes{grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:4px}
+ .mode{min-height:max(310px,calc(50svh - 2px))}
+ .art img{object-position:center 38%}
+ .mode.game{min-height:max(310px,110vw,calc(50svh - 2px))}
+ .info{padding:20px}
+ h1,h2{font-size:clamp(27px,8vw,55px)}
+}
+@media(min-width:701px) and (min-aspect-ratio:2/1){
+ .mode.game .art{background:#151520 url("jackcity-panel-waterfront.jpg") center / cover;overflow:hidden}
+ .mode.game .art::before{content:"";position:absolute;inset:0;background:inherit;filter:blur(24px) brightness(.55);transform:scale(1.08)}
+ .mode.game .art img{position:relative;object-fit:contain}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+dialog.game{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#08090c;color:inherit}
+dialog.game::backdrop{background:#08090c}
+.stream,.stream iframe,.loading{position:absolute;inset:0;width:100%;height:100%;border:0}
+.loading{display:grid;align-items:end;background:#11131a url("cover.webp") center / cover no-repeat}
+@media(orientation:portrait){.loading{background-size:contain;background-color:#16120f}}
+.loading[hidden]{display:none}
+.loading-status{width:min(460px,calc(100% - 32px));margin:0 auto max(24px,env(safe-area-inset-bottom));padding:clamp(18px,4vw,28px);background:#101016f5;border:1px solid #ffb4db70;border-top:3px solid #ffb4db;box-shadow:0 8px 36px #0009}
+.loading-status strong{display:block;font-size:clamp(20px,4vw,28px)}
+.loading-status p{margin:8px 0 0;color:#e4dbe3;font-size:.9rem}
+.loading-status progress{display:block;width:100%;height:10px;margin-top:16px;accent-color:#ffb4db}
+.loading-status [hidden]{display:none}
+.game-action{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:1;min-height:44px;padding:0 14px;border:1px solid #fff5;background:#101014;color:#fff;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<main class="modes" aria-label="Choose how to explore Jack Emery’s work">
+<a class="mode game" href="./player.html">
+<div class="art"><img src="jackcity-panel-waterfront.jpg" alt="" fetchpriority="high"></div>
+<div class="info"><div><h1>JACKCITY</h1><p>My playable GTA-inspired folio</p></div><span class="action">Play now <span aria-hidden="true">↗</span></span></div>
+</a>
+<a class="mode folio" href="/portfolio/">
+<div class="art"><img src="portfolio-panel-trophy-proportions.jpg" alt=""></div>
+<div class="info"><div><h2>Portfolio</h2><p>Standard run of the mill folio (boooo)</p></div><span class="action">View work <span aria-hidden="true">→</span></span></div>
+</a>
+</main>
+<dialog class="game" aria-label="JACKCITY">
+<div class="stream"></div>
+<div class="loading" hidden>
+<div class="loading-status" role="status">
+<strong>Starting the Sydney server…</strong>
+<p class="loading-note">This can take a minute or two.</p>
+<progress aria-label="Estimated loading progress" max="100" value="0"></progress>
+<button type="button" class="retry" hidden>Try again</button>
+</div>
+</div>
+<button type="button" class="game-action">Back to modes</button>
+</dialog>
+<audio class="opening-music" src="opening.m4a" preload="none" loop></audio>
+<script src="launch.js" defer></script>
+</body>
+</html>

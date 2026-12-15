@@ -83,6 +83,7 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
         reel.pause();
         setAction();
         showPortrait('Connecting game video…');
+        notify('jackcity-stream-connecting');
         playbackHint = setTimeout(() => {
             if (firstFrame || finished || !mobile) return;
             const video = document.getElementById('streamingVideo');
@@ -333,7 +334,9 @@ function startJackcityQueue(player, notify, wakeUrl, coverPath, mobile, overflow
         finished = true;
         if (ticket) navigator.sendBeacon(endpoint, JSON.stringify({ action: 'leave', id: ticket }));
     }, { once: true });
+    const selectorOwnsLoading = parent !== window && new URLSearchParams(location.search).get('selector') === '1';
     function showPortrait(message) {
+        if (selectorOwnsLoading) return;
         portrait?.remove();
         portrait = document.createElement('section');
         portrait.className = 'jackcity-startup-portrait';
